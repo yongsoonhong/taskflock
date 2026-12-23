@@ -22,9 +22,11 @@ taskherd never pushes, and never touches your own checkout. You review and merge
 
 ## Desktop app
 
-<img src="docs/app.png" width="360" alt="The taskherd window: a progress ring and one card per task. A blocked task shows its question and a reply box.">
+<img src="docs/app.png" width="750" alt="A small floating list of tasks with a progress ring, the same list in use with a question and reply box, and the list folded into just the ring.">
 
-On Windows, `taskherd app` opens a small native window. See every task, answer the ones that need you, send review comments, start and stop. Closing it does not stop the tasks. The interface is in English and Chinese.
+On Windows, `taskherd app` puts a small floating list on your desktop. It has no background of its own: at rest you see only the progress ring, the tasks and their state. Point at it for the menu and a soft backing, click a task to read its question and reply, or click the ring to fold it away. Drag it anywhere. Closing it does not stop the tasks. The interface is in English and Chinese.
+
+The text turns dark or light to suit what is behind it. For that, the app reads the brightness of a thin strip of screen beside itself once a second, and keeps nothing.
 
 It is compiled on first use with the C# compiler that is part of Windows, so there is nothing else to install. *The picture shows sample data.*
 
@@ -164,7 +166,7 @@ taskherd 为一个 Epic 下的每个子任务开一个独立的 AI CLI 会话（
 - 每个任务有自己的会话、git worktree 和分支，互不影响。
 - 记住会话 ID、分支和最新 commit，收到 PR review 或 QA 反馈后，能回到**同一个会话**继续改。
 - 在一个地方看到所有任务：等待、在跑、做完、卡住，以及卡住的原因。
-- Windows 上运行 `taskherd app`，会打开一个原生小窗口：看状态、回答问题、发修改意见，中英文可切换。
+- Windows 上运行 `taskherd app`，会出现一个没有背景的悬浮小窗：看状态、回答问题、发修改意见，点圆环可以收起，中英文可切换。
 - 同时是 MCP server 和命令行工具，AI 和人都能用；关掉客户端，任务也会继续跑。
 - 不会 push，也不会动你自己的工作目录，由你来审查和合并。
 

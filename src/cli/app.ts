@@ -21,7 +21,7 @@ export function buildApp(): string {
   const refs = ['PresentationFramework', 'PresentationCore', 'WindowsBase'].map((r) => `/r:${join(net, 'WPF', r)}.dll`);
   const r = spawnSync(csc, [
     '/nologo', '/target:winexe', '/optimize+', '/codepage:65001', `/out:${exe}`, `/win32manifest:${manifest}`, `/win32icon:${icon}`,
-    `/resource:${xaml},MainWindow.xaml`, `/resource:${icon},taskherd.ico`, ...refs, '/r:System.Xaml.dll', '/r:System.Web.Extensions.dll', code!,
+    `/resource:${xaml},MainWindow.xaml`, ...refs, '/r:System.Xaml.dll', '/r:System.Web.Extensions.dll', '/r:System.Drawing.dll', '/r:System.Windows.Forms.dll', code!,
   ], { encoding: 'utf8', windowsHide: true });
   if (r.status !== 0) throw new UserError(`could not build the app (if it is open, close it first):\n${r.stdout}`);
   return exe;
