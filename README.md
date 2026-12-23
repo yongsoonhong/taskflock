@@ -20,6 +20,14 @@ taskherd is an [MCP](https://modelcontextprotocol.io) server and a command line 
 
 taskherd never pushes, and never touches your own checkout. You review and merge the branches.
 
+## Desktop app
+
+<img src="docs/app.png" width="360" alt="The taskherd window: a progress ring and one card per task. A blocked task shows its question and a reply box.">
+
+On Windows, `taskherd app` opens a small native window. See every task, answer the ones that need you, send review comments, start and stop. Closing it does not stop the tasks. The interface is in English and Chinese.
+
+It is compiled on first use with the C# compiler that is part of Windows, so there is nothing else to install. *The picture shows sample data.*
+
 ## Supported CLIs
 
 | CLI | Status |
@@ -94,6 +102,7 @@ Optional fields: `base`, `timeoutMinutes` (60) and `stallMinutes` (10) on the ep
 flowchart LR
   AI[AI assistant] -->|MCP| Core
   You -->|command line| Core
+  You --> App[Desktop app] --> Core
   Core[Core: plan, schedule, status] <--> DB[(SQLite)]
   Core -->|spawns, detached| R1[Runner US1] & R2[Runner US2]
   R1 --> C[claude] --> W1[worktree + branch US1]
@@ -142,7 +151,7 @@ stateDiagram-v2
 npm test
 ```
 
-The tests use real git repositories, real background processes and a real MCP client, but fake CLIs, so they need no account and cost nothing. The fakes reject any flag that is not in the documented set, and cover blocked, crashed, hung and garbled runs. CI runs on Windows and Linux.
+The tests use real git repositories, real background processes and a real MCP client, but fake CLIs, so they need no account and cost nothing. The fakes reject any flag that is not in the documented set, and cover blocked, crashed, hung and garbled runs. CI runs on Windows and Linux. The desktop window itself has no automated tests; its backend does.
 
 ## Related projects
 
@@ -155,6 +164,7 @@ taskherd 为一个 Epic 下的每个子任务开一个独立的 AI CLI 会话（
 - 每个任务有自己的会话、git worktree 和分支，互不影响。
 - 记住会话 ID、分支和最新 commit，收到 PR review 或 QA 反馈后，能回到**同一个会话**继续改。
 - 在一个地方看到所有任务：等待、在跑、做完、卡住，以及卡住的原因。
+- Windows 上运行 `taskherd app`，会打开一个原生小窗口：看状态、回答问题、发修改意见，中英文可切换。
 - 同时是 MCP server 和命令行工具，AI 和人都能用；关掉客户端，任务也会继续跑。
 - 不会 push，也不会动你自己的工作目录，由你来审查和合并。
 

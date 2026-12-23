@@ -1,11 +1,11 @@
 #!/usr/bin/env node
-import { readFileSync } from 'node:fs';
-import { dirname, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { Herd, type EpicView } from '../core/herd.ts';
 import { runTask } from '../runner/run.ts';
 import { UserError, type CliName } from '../types.ts';
+import { buildApp, openApp } from './app.ts';
 import { doctor } from './doctor.ts';
+import { feed, readEpicFile } from './feed.ts';
 import { renderEpic } from './render.ts';
 
 const HELP = `taskherd - run the tasks of an epic as separate, resumable AI CLI sessions
@@ -16,6 +16,7 @@ const HELP = `taskherd - run the tasks of an epic as separate, resumable AI CLI 
   taskherd result <epic> <task>             summary, worktree and run history, as JSON
   taskherd resume <epic> <task> <message>   continue the same session with a follow-up
   taskherd cancel <epic> [task...]
+  taskherd app [--build]                    open the desktop app (Windows)
   taskherd doctor <claude|grok> [--model m] [--details]
                                             test a real CLI in a temporary repo (uses a little quota)
   taskherd mcp                              run the MCP server on stdio
@@ -35,7 +36,7 @@ async function main(argv: string[]): Promise<number> {
     args: argv,
     allowPositionals: true,
     options: {
-      start: { type: 'boolean' }, watch: { type: 'boolean', short: 'w' }, json: { type: 'boolean' },
+      build: { type: 'boolean' }, start: { type: 'boolean' }, watch: { type: 'boolean', short: 'w' }, json: { type: 'boolean' },
       model: { type: 'string' }, details: { type: 'boolean' }, help: { type: 'boolean', short: 'h' },
     },
   });
@@ -53,6 +54,11 @@ async function main(argv: string[]): Promise<number> {
     const { serve } = await import('../mcp/server.ts');
     await serve();
     return -1; // stay alive until the client disconnects
+  }
+  if (command === 'app') {
+    if (opt.build) console.log(buildApp());
+    else openApp();
+    return 0;
   }
   if (command === 'doctor') {
     const cli = need(0, 'claude|grok');
@@ -73,16 +79,11 @@ async function main(argv: string[]): Promise<number> {
       case '_run':
         await runTask(herd.store, need(0, 'epic'), need(1, 'task'), Number(need(2, 'run')));
         return 0;
+      case '_feed':
+        await feed(herd);
+        return 0;
       case 'create': {
-        const file = resolve(need(0, 'epic.json'));
-        let spec: { repo?: unknown };
-        try {
-          spec = JSON.parse(readFileSync(file, 'utf8')) as { repo?: unknown };
-        } catch (e) {
-          throw new UserError(`cannot read ${file}: ${(e as Error).message}`);
-        }
-        if (typeof spec.repo === 'string') spec.repo = resolve(dirname(file), spec.repo);
-        const epic = herd.create(spec);
+        const epic = herd.create(readEpicFile(need(0, 'epic.json')));
         console.log(show([opt.start ? herd.start(epic.id) : epic]));
         return 0;
       }

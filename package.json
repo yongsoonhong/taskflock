@@ -12,7 +12,9 @@
     "taskherd": "dist/cli/main.js"
   },
   "files": [
-    "dist"
+    "dist",
+    "!dist/app",
+    "app"
   ],
   "scripts": {
     "build": "tsc",

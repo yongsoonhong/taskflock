@@ -23,3 +23,5 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run build && node dist/cli/main.js --help
+      - if: runner.os == 'Windows'
+        run: node dist/cli/main.js app --build
