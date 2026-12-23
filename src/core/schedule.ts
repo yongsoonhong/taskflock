@@ -55,10 +55,11 @@ export function reconcile(store: Store, groupId: string): void {
   for (const t of store.tasks(groupId)) {
     if (t.state !== 'running' || Date.now() - (t.heartbeatAt ?? 0) < lostAfterMs() || isAlive(t.runnerPid)) continue;
     const reason = 'the runner process died; resume to continue the same session';
-    if (store.updateTask(groupId, t.key, { state: 'failed', reason, runnerPid: null }, { state: 'running', runNo: t.runNo })) {
+    store.transaction(() => {
+      if (!store.updateTask(groupId, t.key, { state: 'failed', reason, runnerPid: null }, { state: 'running', runNo: t.runNo })) return;
       store.endRun(groupId, t.key, t.runNo, 'failed', null);
       changed = true;
-    }
+    });
   }
   if (changed) schedule(store, groupId);
 }

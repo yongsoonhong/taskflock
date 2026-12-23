@@ -79,14 +79,17 @@ export async function runTask(store: Store, groupId: string, key: string, runNo:
   if (stop === 'cancelled') final = { state: 'cancelled', reason: null, costUsd: final.costUsd };
   if (stop === 'timeout') final = { state: 'failed', reason: `stopped after ${group.timeoutMinutes} minutes`, costUsd: final.costUsd };
 
-  store.updateTask(groupId, key, {
-    state: final.state, reason: final.reason, runnerPid: null, childPid: null, cancelRequested: false,
-    // The message is spent once a session has received it; otherwise a retry still needs it.
-    ...(store.task(groupId, key)!.sessionStarted ? { nextMessage: null } : {}),
-    ...(final.summary !== undefined ? { summary: final.summary } : {}),
-    ...(final.commit ? { commit: final.commit } : {}),
-  }, mine);
-  store.endRun(groupId, key, runNo, final.state, final.commit ?? null, final.costUsd);
+  // Together, so nobody sees a finished task whose run has no result yet.
+  store.transaction(() => {
+    store.updateTask(groupId, key, {
+      state: final.state, reason: final.reason, runnerPid: null, childPid: null, cancelRequested: false,
+      // The message is spent once a session has received it; otherwise a retry still needs it.
+      ...(store.task(groupId, key)!.sessionStarted ? { nextMessage: null } : {}),
+      ...(final.summary !== undefined ? { summary: final.summary } : {}),
+      ...(final.commit ? { commit: final.commit } : {}),
+    }, mine);
+    store.endRun(groupId, key, runNo, final.state, final.commit ?? null, final.costUsd);
+  });
   schedule(store, groupId);
 
   async function work(): Promise<Final> {
