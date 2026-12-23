@@ -12,7 +12,7 @@ export interface TaskSpec {
   dependsOn: string[];
 }
 
-export interface EpicSpec {
+export interface GroupSpec {
   name: string;
   repo: string;
   base?: string | undefined;
@@ -24,7 +24,7 @@ export interface EpicSpec {
   tasks: TaskSpec[];
 }
 
-export interface Epic {
+export interface Group {
   id: string;
   name: string;
   repo: string;
@@ -39,7 +39,7 @@ export interface Epic {
 }
 
 export interface Task extends TaskSpec {
-  epicId: string;
+  groupId: string;
   position: number;
   state: TaskState;
   reason: string | null;
@@ -62,7 +62,7 @@ export interface Task extends TaskSpec {
 }
 
 export interface Run {
-  epicId: string;
+  groupId: string;
   key: string;
   runNo: number;
   message: string | null;

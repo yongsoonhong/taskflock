@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
 import { afterEach, beforeEach, expect, test } from 'vitest';
-import type { EpicView, ResultView } from '../src/core/herd.ts';
+import type { GroupView, ResultView } from '../src/core/herd.ts';
 import { sandbox, settle, type Sandbox } from './helpers.ts';
 
 let s: Sandbox;
@@ -28,46 +28,46 @@ async function call<T>(client: Client, name: string, args: object): Promise<T> {
   return JSON.parse(text) as T;
 }
 
-test('an AI client can run an epic, disconnect, come back and resume', async () => {
+test('an AI client can run a group, disconnect, come back and resume', async () => {
   const first = await connect();
   expect((await first.listTools()).tools.map((t) => t.name).sort()).toEqual(
-    ['cancel', 'create_epic', 'get_result', 'hide_epic', 'resume_task', 'start', 'status'],
+    ['cancel', 'create_group', 'get_result', 'hide_group', 'resume_task', 'start', 'status'],
   );
-  const { id } = await call<EpicView>(first, 'create_epic', {
+  const { id } = await call<GroupView>(first, 'create_group', {
     name: 'Via MCP', repo: s.repo,
     tasks: [
-      { key: 'US1', title: 'one', prompt: 'SLEEP 1500\nWRITE a.txt=1' },
-      { key: 'US2', title: 'two', prompt: 'WRITE b.txt=1', cli: 'grok', dependsOn: ['US1'] },
+      { key: 'T1', title: 'one', prompt: 'SLEEP 1500\nWRITE a.txt=1' },
+      { key: 'T2', title: 'two', prompt: 'WRITE b.txt=1', cli: 'grok', dependsOn: ['T1'] },
     ],
   });
-  expect((await call<EpicView>(first, 'start', { epicId: id })).counts).toMatchObject({ running: 1, waiting: 1 });
+  expect((await call<GroupView>(first, 'start', { groupId: id })).counts).toMatchObject({ running: 1, waiting: 1 });
   await first.close(); // the server process ends here; the runs must not
 
   const second = await connect();
-  await settle(s.herd, id, 'US1', 'US2');
-  await expect.poll(async () => (await call<EpicView>(second, 'status', { epicId: id })).counts.done, { timeout: 15_000 }).toBe(2);
-  await call(second, 'resume_task', { epicId: id, key: 'US1', message: 'RECALL' });
-  await settle(s.herd, id, 'US1');
-  const r = await call<ResultView>(second, 'get_result', { epicId: id, key: 'US1' });
+  await settle(s.herd, id, 'T1', 'T2');
+  await expect.poll(async () => (await call<GroupView>(second, 'status', { groupId: id })).counts.done, { timeout: 15_000 }).toBe(2);
+  await call(second, 'resume_task', { groupId: id, key: 'T1', message: 'RECALL' });
+  await settle(s.herd, id, 'T1');
+  const r = await call<ResultView>(second, 'get_result', { groupId: id, key: 'T1' });
   expect(r).toMatchObject({ state: 'done', runs: 2, summary: 'first message was: a.txt=1' });
-  await expect(call(second, 'status', { epicId: 'nope' })).rejects.toThrow(/unknown epic/);
-  await expect(call(second, 'create_epic', { name: 'x', repo: s.repo, tasks: [] })).rejects.toThrow();
+  await expect(call(second, 'status', { groupId: 'nope' })).rejects.toThrow(/unknown group/);
+  await expect(call(second, 'create_group', { name: 'x', repo: s.repo, tasks: [] })).rejects.toThrow();
   await second.close();
 });
 
 const cli = (...args: string[]) => spawnSync(process.execPath, ['src/cli/main.ts', ...args], { encoding: 'utf8' });
 
 test('command line: create, start, watch, result', async () => {
-  const file = join(s.dir, 'epic.json');
-  writeFileSync(file, JSON.stringify({ name: 'Cli', repo: './repo', tasks: [{ key: 'US1', title: 'one', prompt: 'SLEEP 300\nWRITE a=1' }] }));
+  const file = join(s.dir, 'group.json');
+  writeFileSync(file, JSON.stringify({ name: 'Cli', repo: './repo', tasks: [{ key: 'T1', title: 'one', prompt: 'SLEEP 300\nWRITE a=1' }] }));
   const made = cli('create', file, '--start');
   expect(made.stderr).toBe('');
   const id = /cli-[0-9a-f]{6}/.exec(made.stdout)![0];
   const watched = cli('status', id, '--watch');
   expect(watched.stdout).toMatch(/1 done/);
-  expect((JSON.parse(cli('status', id, '--json').stdout) as EpicView[])[0]!.counts.done).toBe(1);
-  expect(JSON.parse(cli('result', id, 'US1').stdout)).toMatchObject({ state: 'done' });
-  expect(cli('status', 'nope')).toMatchObject({ status: 1, stderr: 'taskherd: unknown epic "nope"\n' });
+  expect((JSON.parse(cli('status', id, '--json').stdout) as GroupView[])[0]!.counts.done).toBe(1);
+  expect(JSON.parse(cli('result', id, 'T1').stdout)).toMatchObject({ state: 'done' });
+  expect(cli('status', 'nope')).toMatchObject({ status: 1, stderr: 'taskherd: unknown group "nope"\n' });
   expect(cli('bogus').status).toBe(1);
 });
 

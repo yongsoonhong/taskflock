@@ -1,7 +1,7 @@
 {
   "name": "taskherd",
   "version": "0.1.0",
-  "description": "Run the tasks of an epic as separate, resumable AI CLI sessions. MCP server and command line.",
+  "description": "Run a group of tasks as separate, resumable AI CLI sessions. MCP server and command line.",
   "license": "MIT",
   "author": "yongsoonhong",
   "type": "module",

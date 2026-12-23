@@ -1,12 +1,12 @@
 # taskherd
 
-Give each task of an epic its own AI coding session, run them in parallel or in order, and come back to any of them later.
+Give each task its own AI coding session, run them in parallel or in order, and come back to any of them later.
 
 taskherd is an [MCP](https://modelcontextprotocol.io) server and a command line tool. It drives **Claude Code** and **Grok Build** (`grok`) on your machine, and an AI assistant can use it as easily as you can.
 
 [中文说明](#中文说明)
 
-![Five user stories run, the client disconnects and reconnects, and one session is resumed for a review comment](docs/demo/demo.svg)
+![Five tasks run, the client disconnects and reconnects, and one session is resumed for a review comment](docs/demo/demo.svg)
 
 *A replay of a real run with Claude Code, with waiting time shortened. [How it was made](docs/demo).*
 
@@ -24,7 +24,7 @@ taskherd never pushes, and never touches your own checkout. You review and merge
 
 <img src="docs/app.png" width="750" alt="A small floating list of tasks with a progress ring, the same list in use with a question and reply box, and the list folded into just the ring.">
 
-On Windows, `taskherd app` puts a small floating list on your desktop. It has no background of its own: at rest you see only the progress ring, the tasks and their state. Point at it for the menu and a soft backing, click a task to read its question and reply, or click the ring to fold it away. With more than one epic, the others are listed below with their progress: click one to switch. Drag it anywhere. Closing it does not stop the tasks. The interface is in English and Chinese.
+On Windows, `taskherd app` puts a small floating list on your desktop. It has no background of its own: at rest you see only the progress ring, the tasks and their state. Point at it for the menu and a soft backing, click a task to read its question and reply, or click the ring to fold it away. With more than one group, the others are listed below with their progress: click one to switch. Drag it anywhere. Closing it does not stop the tasks. The interface is in English and Chinese.
 
 The text turns dark or light to suit what is behind it. For that, the app reads the brightness of a thin strip of screen beside itself once a second, and keeps nothing.
 
@@ -50,18 +50,18 @@ npm install        # also builds
 npm link           # makes the taskherd command available
 ```
 
-Try the example, a small todo app with five user stories (this uses your Claude quota):
+Try the example, a small todo app with five tasks (this uses your Claude quota):
 
 ```sh
 node examples/setup.mjs ../taskherd-demo
-taskherd create ../taskherd-demo/todo-epic.json --start
+taskherd create ../taskherd-demo/todo-tasks.json --start
 taskherd status --watch
 ```
 
-Then continue one of the sessions, using the epic id that `create` printed:
+Then continue one of the sessions, using the group id that `create` printed:
 
 ```sh
-taskherd resume <epic> US1 "PR review: reject text longer than 100 characters."
+taskherd resume <group> T1 "PR review: reject text longer than 100 characters."
 ```
 
 ### As an MCP server
@@ -70,21 +70,21 @@ taskherd resume <epic> US1 "PR review: reject text longer than 100 characters."
 claude mcp add taskherd -- node /path/to/taskherd/dist/cli/main.js mcp
 ```
 
-Then ask, for example: *"Split this feature into user stories, run them with taskherd, and tell me what gets stuck."*
+Then ask, for example: *"Split this feature into tasks, run them with taskherd, and tell me what gets stuck."*
 
 | Tool | Purpose |
 |---|---|
-| `create_epic` | Register an epic and its tasks |
+| `create_group` | Register a group and its tasks |
 | `start` | Start all or some tasks in the background |
 | `status` | State, reason, session id, branch and commit of every task |
 | `resume_task` | Send a follow-up to a task's session |
 | `get_result` | One task's summary, worktree and run history |
-| `hide_epic` | Take an epic off the overview, or put it back |
+| `hide_group` | Take a group off the overview, or put it back |
 | `cancel` | Stop running tasks and unqueue waiting ones |
 
 ### Teach your AI when to use it
 
-An assistant that starts its own sub-agents, or calls another CLI from a shell, bypasses taskherd, and you will not see that work here. The included [skill](skills/taskherd/SKILL.md) tells it to register such work with taskherd first, and to leave small changes and research alone. To install it for all your Claude Code projects, copy the folder:
+An assistant that calls another AI, or itself, through a CLI bypasses taskherd, and you will not see that work here. The included [skill](skills/taskherd/SKILL.md) gives it one rule: create a task group in taskherd first, even for a single call. The same goes for parallel sub-agents that change code. Its built-in sub-agents that only research are left alone. To install it for all your Claude Code projects, copy the folder:
 
 ```sh
 cp -r skills/taskherd ~/.claude/skills/
@@ -92,9 +92,9 @@ cp -r skills/taskherd ~/.claude/skills/
 
 ### Tidy up
 
-`taskherd hide <epic>` takes an epic off the overview and `hide --done` does so for all finished ones; `unhide` brings one back, and so does resuming one of its tasks. `taskherd remove <epic>` deletes its record, logs and worktrees. Branches always stay, and it refuses if a worktree has uncommitted work. The desktop app has the same in its menu.
+`taskherd hide <group>` takes a group off the overview and `hide --done` does so for all finished ones; `unhide` brings one back, and so does resuming one of its tasks. `taskherd remove <group>` deletes its record, logs and worktrees. Branches always stay, and it refuses if a worktree has uncommitted work. The desktop app has the same in its menu.
 
-### Epic file
+### Group file
 
 ```json
 {
@@ -103,13 +103,13 @@ cp -r skills/taskherd ~/.claude/skills/
   "maxParallel": 3,
   "allow": ["Bash(npm test)"],
   "tasks": [
-    { "key": "US1", "title": "Add an item", "prompt": "Create ..." },
-    { "key": "US2", "title": "Remove an item", "prompt": "Create ...", "cli": "grok", "dependsOn": ["US1"] }
+    { "key": "T1", "title": "Add an item", "prompt": "Create ..." },
+    { "key": "T2", "title": "Remove an item", "prompt": "Create ...", "cli": "grok", "dependsOn": ["T1"] }
   ]
 }
 ```
 
-Optional fields: `base`, `timeoutMinutes` (60) and `stallMinutes` (10) on the epic; `cli` (`claude`), `model` and `dependsOn` on a task.
+Optional fields: `base`, `timeoutMinutes` (60) and `stallMinutes` (10) on the group; `cli` (`claude`), `model` and `dependsOn` on a task.
 
 ## How it works
 
@@ -119,9 +119,9 @@ flowchart LR
   You -->|command line| Core
   You --> App[Desktop app] --> Core
   Core[Core: plan, schedule, status] <--> DB[(SQLite)]
-  Core -->|spawns, detached| R1[Runner US1] & R2[Runner US2]
-  R1 --> C[claude] --> W1[worktree + branch US1]
-  R2 --> G[grok] --> W2[worktree + branch US2]
+  Core -->|spawns, detached| R1[Runner T1] & R2[Runner T2]
+  R1 --> C[claude] --> W1[worktree + branch T1]
+  R2 --> G[grok] --> W2[worktree + branch T2]
   R1 & R2 -->|heartbeat, state| DB
 ```
 
@@ -156,7 +156,7 @@ stateDiagram-v2
 - "Done" is the agent's own claim. Review the branch, or run your tests on it.
 - If you resume a task that others were built on, they do not pick up the change until you resume them too.
 - Claude sessions start without your configured MCP servers.
-- Prompts and agent output are stored unencrypted in `~/.taskherd`. Worktrees there are kept until you `taskherd remove` the epic.
+- Prompts and agent output are stored unencrypted in `~/.taskherd`. Worktrees there are kept until you `taskherd remove` the group.
 - Only local sessions are managed, not cloud agents.
 - It uses Node's built-in SQLite, which Node still marks as experimental.
 
@@ -174,15 +174,15 @@ Others work on the same problem, for example [Bernstein](https://mcpservers.org/
 
 ## 中文说明
 
-taskherd 为一个 Epic 下的每个子任务开一个独立的 AI CLI 会话（Claude Code 或 Grok Build），可以并行，也可以按依赖顺序执行。
+taskherd 为一个任务组里的每个任务开一个独立的 AI CLI 会话（Claude Code 或 Grok Build），可以并行，也可以按依赖顺序执行。
 
 - 每个任务有自己的会话、git worktree 和分支，互不影响。
 - 记住会话 ID、分支和最新 commit，收到 PR review 或 QA 反馈后，能回到**同一个会话**继续改。
 - 在一个地方看到所有任务：等待、在跑、做完、卡住，以及卡住的原因。
-- Windows 上运行 `taskherd app`，会出现一个没有背景的悬浮小窗：看状态、回答问题、发修改意见，点圆环可以收起，中英文可切换。有多个 Epic 时，下面会列出其他 Epic 和进度，点一下就切换。
+- Windows 上运行 `taskherd app`，会出现一个没有背景的悬浮小窗：看状态、回答问题、发修改意见，点圆环可以收起，中英文可切换。有多个任务组时，下面会列出其他任务组和进度，点一下就切换。
 - 同时是 MCP server 和命令行工具，AI 和人都能用；关掉客户端，任务也会继续跑。
-- 附带一个 [skill](skills/taskherd/SKILL.md)：AI 要分派多个写代码的任务时，会先登记到 taskherd，你就能看到进度。
-- 不想再看到的 Epic 可以隐藏或删除，代码分支始终保留。
+- 附带一个 [skill](skills/taskherd/SKILL.md)：只要 AI 用 CLI 调用别的 AI 或它自己，哪怕只调一个，也会先在 taskherd 建一组任务再跑，你就能看到进度。
+- 不想再看到的任务组可以隐藏或删除，代码分支始终保留。
 - 不会 push，也不会动你自己的工作目录，由你来审查和合并。
 
 Grok 适配器按公开文档编写，只用假 CLI 测试过，尚未经真机验证。可以用 `taskherd doctor grok` 检查。

@@ -134,8 +134,8 @@
       </DataTemplate.Triggers>
     </DataTemplate>
 
-    <DataTemplate x:Key="EpicRow">
-      <Button Tag="epic" Style="{StaticResource Bare}" Padding="8,4" HorizontalContentAlignment="Stretch" AutomationProperties.Name="{Binding Spoken}" ToolTip="{Binding Name}" ToolTipService.InitialShowDelay="700">
+    <DataTemplate x:Key="GroupRow">
+      <Button Tag="group" Style="{StaticResource Bare}" Padding="8,4" HorizontalContentAlignment="Stretch" AutomationProperties.Name="{Binding Spoken}" ToolTip="{Binding Name}" ToolTipService.InitialShowDelay="700">
         <Grid>
           <Grid.ColumnDefinitions><ColumnDefinition Width="20"/><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
           <Ellipse Width="8" Height="8" HorizontalAlignment="Left" Stroke="{Binding Color}" StrokeThickness="2"/>
@@ -166,7 +166,7 @@
           <Grid x:Name="Head" Grid.Column="1" Width="232" Margin="8,0,0,0">
             <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
             <StackPanel VerticalAlignment="Center">
-              <TextBlock x:Name="EpicName" FontSize="15" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+              <TextBlock x:Name="GroupName" FontSize="15" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
               <TextBlock x:Name="Counts" Foreground="{DynamicResource Soft}" FontSize="12" Margin="0,1,0,0" TextTrimming="CharacterEllipsis"/>
             </StackPanel>
             <StackPanel x:Name="Tools" Grid.Column="1" Orientation="Horizontal" Opacity="0">
@@ -180,9 +180,9 @@
             <ItemsControl x:Name="Tasks" ItemTemplate="{StaticResource TaskRow}" Focusable="False"/>
           </ScrollViewer>
           <StackPanel x:Name="Others" Margin="0,8,0,0" Visibility="Collapsed">
-            <TextBlock x:Name="EpicCount" Foreground="{DynamicResource Soft}" FontSize="11" FontWeight="SemiBold" Margin="8,0,8,2"/>
-            <ItemsControl x:Name="Epics" ItemTemplate="{StaticResource EpicRow}" Focusable="False"/>
-            <Button x:Name="MoreEpics" Tag="more" Style="{StaticResource Bare}" Foreground="{DynamicResource Soft}" FontSize="12" Padding="28,4,8,4" HorizontalContentAlignment="Left"/>
+            <TextBlock x:Name="GroupCount" Foreground="{DynamicResource Soft}" FontSize="11" FontWeight="SemiBold" Margin="8,0,8,2"/>
+            <ItemsControl x:Name="Groups" ItemTemplate="{StaticResource GroupRow}" Focusable="False"/>
+            <Button x:Name="MoreGroups" Tag="more" Style="{StaticResource Bare}" Foreground="{DynamicResource Soft}" FontSize="12" Padding="28,4,8,4" HorizontalContentAlignment="Left"/>
           </StackPanel>
           <TextBlock x:Name="Toast" Foreground="{DynamicResource Danger}" FontSize="12" TextWrapping="Wrap" Margin="8,6,8,0" Visibility="Collapsed"/>
           <Button x:Name="Start" Style="{StaticResource Pill}" Tag="start" Margin="6,8,0,2"/>

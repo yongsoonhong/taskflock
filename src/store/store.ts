@@ -1,7 +1,7 @@
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import type { DatabaseSync as Database } from 'node:sqlite';
-import type { Epic, Run, Task, TaskState } from '../types.ts';
+import type { Group, Run, Task, TaskState } from '../types.ts';
 
 // node:sqlite prints an ExperimentalWarning on first load. Hide only that one.
 function loadSqlite(): typeof import('node:sqlite') {
@@ -17,30 +17,30 @@ function loadSqlite(): typeof import('node:sqlite') {
 }
 
 const SCHEMA = `
-CREATE TABLE IF NOT EXISTS epics (
+CREATE TABLE IF NOT EXISTS groups (
   id TEXT PRIMARY KEY, name TEXT NOT NULL, repo TEXT NOT NULL, baseCommit TEXT NOT NULL,
   maxParallel INTEGER NOT NULL, timeoutMinutes REAL NOT NULL, stallMinutes REAL NOT NULL,
   allow TEXT NOT NULL, createdAt INTEGER NOT NULL, hidden INTEGER NOT NULL DEFAULT 0
 ) STRICT;
 CREATE TABLE IF NOT EXISTS tasks (
-  epicId TEXT NOT NULL REFERENCES epics(id), key TEXT NOT NULL, position INTEGER NOT NULL,
+  groupId TEXT NOT NULL REFERENCES groups(id), key TEXT NOT NULL, position INTEGER NOT NULL,
   title TEXT NOT NULL, prompt TEXT NOT NULL, cli TEXT NOT NULL, model TEXT, dependsOn TEXT NOT NULL,
   state TEXT NOT NULL, reason TEXT, summary TEXT, sessionId TEXT, sessionStarted INTEGER NOT NULL DEFAULT 0,
   branch TEXT NOT NULL, worktree TEXT NOT NULL, "commit" TEXT, runNo INTEGER NOT NULL DEFAULT 0,
   nextMessage TEXT, cancelRequested INTEGER NOT NULL DEFAULT 0, runnerPid INTEGER, childPid INTEGER,
   heartbeatAt INTEGER, activity TEXT, activityAt INTEGER, updatedAt INTEGER NOT NULL,
-  PRIMARY KEY (epicId, key)
+  PRIMARY KEY (groupId, key)
 ) STRICT;
 CREATE TABLE IF NOT EXISTS runs (
-  epicId TEXT NOT NULL, key TEXT NOT NULL, runNo INTEGER NOT NULL, message TEXT,
+  groupId TEXT NOT NULL, key TEXT NOT NULL, runNo INTEGER NOT NULL, message TEXT,
   startedAt INTEGER NOT NULL, endedAt INTEGER, state TEXT, "commit" TEXT, costUsd REAL, logPath TEXT NOT NULL,
-  PRIMARY KEY (epicId, key, runNo)
+  PRIMARY KEY (groupId, key, runNo)
 ) STRICT;`;
 
 type Row = Record<string, unknown>;
 type Value = string | number | null;
 
-const toEpic = (r: Row): Epic => ({ ...r, allow: JSON.parse(r.allow as string), hidden: r.hidden === 1 }) as unknown as Epic;
+const toGroup = (r: Row): Group => ({ ...r, allow: JSON.parse(r.allow as string), hidden: r.hidden === 1 }) as unknown as Group;
 const toTask = (r: Row): Task => ({
   ...r,
   model: r.model ?? undefined,
@@ -63,17 +63,26 @@ export class Store {
     const { DatabaseSync } = loadSqlite();
     this.#db = new DatabaseSync(join(dir, 'taskherd.db'), { timeout: 10_000 });
     this.#db.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;');
+    if (this.#isOld()) this.transaction(() => this.#isOld() && this.#upgrade());
     this.#db.exec(SCHEMA);
-    // Databases made before epics could be hidden.
-    if (!this.#hasHidden()) {
-      this.transaction(() => {
-        if (!this.#hasHidden()) this.#db.exec('ALTER TABLE epics ADD COLUMN hidden INTEGER NOT NULL DEFAULT 0');
-      });
-    }
   }
 
-  #hasHidden(): boolean {
-    return this.#db.prepare("SELECT 1 FROM pragma_table_info('epics') WHERE name = 'hidden'").get() !== undefined;
+  #has(sql: string): boolean {
+    return this.#db.prepare(sql).get() !== undefined;
+  }
+
+  /** Early versions called a group an "epic". */
+  #isOld(): boolean {
+    const table = "SELECT 1 FROM sqlite_schema WHERE type = 'table' AND name = ";
+    return this.#has(`${table}'epics'`) && !this.#has(`${table}'groups'`);
+  }
+
+  #upgrade(): void {
+    if (!this.#has("SELECT 1 FROM pragma_table_info('epics') WHERE name = 'hidden'")) {
+      this.#db.exec('ALTER TABLE epics ADD COLUMN hidden INTEGER NOT NULL DEFAULT 0');
+    }
+    this.#db.exec('ALTER TABLE epics RENAME TO groups');
+    for (const table of ['tasks', 'runs']) this.#db.exec(`ALTER TABLE ${table} RENAME COLUMN epicId TO groupId`);
   }
 
   close(): void {
@@ -100,9 +109,9 @@ export class Store {
       .run(...entries.map(([, v]) => encode(v)));
   }
 
-  insertEpic(epic: Epic, tasks: Task[]): void {
+  insertGroup(group: Group, tasks: Task[]): void {
     this.transaction(() => {
-      this.#insert('epics', epic);
+      this.#insert('groups', group);
       for (const t of tasks) this.#insert('tasks', t);
     });
   }
@@ -111,58 +120,58 @@ export class Store {
     this.#insert('runs', run);
   }
 
-  epic(id: string): Epic | undefined {
-    const r = this.#db.prepare('SELECT * FROM epics WHERE id = ?').get(id);
-    return r && toEpic(r);
+  group(id: string): Group | undefined {
+    const r = this.#db.prepare('SELECT * FROM groups WHERE id = ?').get(id);
+    return r && toGroup(r);
   }
 
   setHidden(id: string, hidden: boolean): void {
-    this.#db.prepare('UPDATE epics SET hidden = ? WHERE id = ?').run(Number(hidden), id);
+    this.#db.prepare('UPDATE groups SET hidden = ? WHERE id = ?').run(Number(hidden), id);
   }
 
-  deleteEpic(id: string): void {
+  deleteGroup(id: string): void {
     this.transaction(() => {
-      for (const table of ['runs', 'tasks']) this.#db.prepare(`DELETE FROM ${table} WHERE epicId = ?`).run(id);
-      this.#db.prepare('DELETE FROM epics WHERE id = ?').run(id);
+      for (const table of ['runs', 'tasks']) this.#db.prepare(`DELETE FROM ${table} WHERE groupId = ?`).run(id);
+      this.#db.prepare('DELETE FROM groups WHERE id = ?').run(id);
     });
   }
 
-  epics(): Epic[] {
-    return this.#db.prepare('SELECT * FROM epics ORDER BY createdAt DESC').all().map(toEpic);
+  groups(): Group[] {
+    return this.#db.prepare('SELECT * FROM groups ORDER BY createdAt DESC').all().map(toGroup);
   }
 
-  task(epicId: string, key: string): Task | undefined {
-    const r = this.#db.prepare('SELECT * FROM tasks WHERE epicId = ? AND key = ?').get(epicId, key);
+  task(groupId: string, key: string): Task | undefined {
+    const r = this.#db.prepare('SELECT * FROM tasks WHERE groupId = ? AND key = ?').get(groupId, key);
     return r && toTask(r);
   }
 
-  tasks(epicId: string): Task[] {
-    return this.#db.prepare('SELECT * FROM tasks WHERE epicId = ? ORDER BY position').all(epicId).map(toTask);
+  tasks(groupId: string): Task[] {
+    return this.#db.prepare('SELECT * FROM tasks WHERE groupId = ? ORDER BY position').all(groupId).map(toTask);
   }
 
-  runs(epicId: string, key: string): Run[] {
+  runs(groupId: string, key: string): Run[] {
     return this.#db
-      .prepare('SELECT * FROM runs WHERE epicId = ? AND key = ? ORDER BY runNo')
-      .all(epicId, key) as unknown as Run[];
+      .prepare('SELECT * FROM runs WHERE groupId = ? AND key = ? ORDER BY runNo')
+      .all(groupId, key) as unknown as Run[];
   }
 
   /**
    * Updates a task. With `where`, only if it is still in that state and run.
    * Returns false if it had moved on, so a late writer cannot overwrite newer state.
    */
-  updateTask(epicId: string, key: string, patch: Partial<Task>, where?: { state: TaskState; runNo: number }): boolean {
+  updateTask(groupId: string, key: string, patch: Partial<Task>, where?: { state: TaskState; runNo: number }): boolean {
     const entries = Object.entries({ ...patch, updatedAt: Date.now() });
-    const sql = `UPDATE tasks SET ${entries.map(([k]) => `"${k}" = ?`)} WHERE epicId = ? AND key = ?`
+    const sql = `UPDATE tasks SET ${entries.map(([k]) => `"${k}" = ?`)} WHERE groupId = ? AND key = ?`
       + (where ? ' AND state = ? AND runNo = ?' : '');
     const res = this.#db.prepare(sql).run(
-      ...entries.map(([, v]) => encode(v)), epicId, key, ...(where ? [where.state, where.runNo] : []),
+      ...entries.map(([, v]) => encode(v)), groupId, key, ...(where ? [where.state, where.runNo] : []),
     );
     return Number(res.changes) > 0;
   }
 
-  endRun(epicId: string, key: string, runNo: number, state: TaskState, commit: string | null, costUsd?: number): void {
+  endRun(groupId: string, key: string, runNo: number, state: TaskState, commit: string | null, costUsd?: number): void {
     this.#db
-      .prepare('UPDATE runs SET endedAt = ?, state = ?, "commit" = ?, costUsd = ? WHERE epicId = ? AND key = ? AND runNo = ?')
-      .run(Date.now(), state, commit, costUsd ?? null, epicId, key, runNo);
+      .prepare('UPDATE runs SET endedAt = ?, state = ?, "commit" = ?, costUsd = ? WHERE groupId = ? AND key = ? AND runNo = ?')
+      .run(Date.now(), state, commit, costUsd ?? null, groupId, key, runNo);
   }
 }

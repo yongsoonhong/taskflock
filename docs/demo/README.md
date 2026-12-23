@@ -1,6 +1,6 @@
 # Demo recording
 
-`demo.svg` replays a real run: five user stories done by Claude Code, driven through the MCP server.
+`demo.svg` replays a real run: five tasks done by Claude Code, driven through the MCP server.
 
 ```sh
 node docs/demo/record.mjs ../recording      # runs the example, uses Claude quota

@@ -4,8 +4,8 @@ import { createInterface } from 'node:readline';
 import type { Herd } from '../core/herd.ts';
 import { UserError } from '../types.ts';
 
-/** Reads an epic file. A relative "repo" is taken from the file's folder. */
-export function readEpicFile(path: string): unknown {
+/** Reads a group file. A relative "repo" is taken from the file's folder. */
+export function readGroupFile(path: string): unknown {
   const file = resolve(path);
   let spec: unknown;
   try {
@@ -21,7 +21,7 @@ export function readEpicFile(path: string): unknown {
 
 interface Request {
   action?: string;
-  epicId?: string;
+  groupId?: string;
   key?: string;
   message?: string;
   file?: string;
@@ -37,14 +37,14 @@ export async function feed(herd: Herd): Promise<void> {
   const publish = (): void => {
     const all = herd.statusAll(true);
     const message = {
-      type: 'status', epics: all.filter((e) => !e.hidden), hidden: all.filter((e) => e.hidden).map(({ id, name }) => ({ id, name })),
+      type: 'status', groups: all.filter((e) => !e.hidden), hidden: all.filter((e) => e.hidden).map(({ id, name }) => ({ id, name })),
     };
     const now = JSON.stringify(message);
     if (now !== last) send(message);
     last = now;
   };
   const handle = (r: Request): void => {
-    const id = r.epicId ?? '';
+    const id = r.groupId ?? '';
     switch (r.action) {
       case 'start': return void herd.start(id);
       case 'resume': return void herd.resume(id, r.key ?? '', r.message ?? '');
@@ -52,10 +52,10 @@ export async function feed(herd: Herd): Promise<void> {
       case 'hide': return void herd.hide(id);
       case 'unhide':
         herd.hide(id, false);
-        return send({ type: 'opened', epicId: id });
+        return send({ type: 'opened', groupId: id });
       case 'hideDone': return void herd.hideDone();
       case 'remove': return herd.remove(id);
-      case 'open': return send({ type: 'opened', epicId: herd.create(readEpicFile(r.file ?? '')).id });
+      case 'open': return send({ type: 'opened', groupId: herd.create(readGroupFile(r.file ?? '')).id });
       default: throw new UserError(`unknown action "${r.action}"`);
     }
   };

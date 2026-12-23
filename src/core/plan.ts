@@ -1,9 +1,9 @@
 import { z } from 'zod';
-import { UserError, type EpicSpec } from '../types.ts';
+import { UserError, type GroupSpec } from '../types.ts';
 
 export const taskShape = z.strictObject({
   key: z.string().regex(/^[A-Za-z0-9][A-Za-z0-9_-]{0,39}$/, 'use letters, digits, "-" or "_", at most 40')
-    .describe('Short id, unique in the epic, e.g. "US1"'),
+    .describe('Short id, unique in the group, e.g. "T1"'),
   title: z.string().min(1).max(200),
   prompt: z.string().min(1).describe('Full instructions. The agent sees only this, the title and the repository.'),
   cli: z.enum(['claude', 'grok']).default('claude'),
@@ -11,7 +11,7 @@ export const taskShape = z.strictObject({
   dependsOn: z.array(z.string()).default([]).describe('Keys that must be done first; their branches are merged in'),
 });
 
-export const epicShape = z.strictObject({
+export const groupShape = z.strictObject({
   name: z.string().min(1).max(100),
   repo: z.string().min(1).describe('Absolute path of a local git repository'),
   base: z.string().regex(/^[^-\s]\S*$/).optional().describe('Branch or commit to start from. Default: HEAD'),
@@ -23,10 +23,10 @@ export const epicShape = z.strictObject({
   tasks: z.array(taskShape).min(1).max(50),
 });
 
-export function parseEpic(input: unknown): EpicSpec {
-  const parsed = epicShape.safeParse(input);
+export function parseGroup(input: unknown): GroupSpec {
+  const parsed = groupShape.safeParse(input);
   if (!parsed.success) {
-    throw new UserError(parsed.error.issues.map((i) => `${i.path.join('.') || 'epic'}: ${i.message}`).join('; '));
+    throw new UserError(parsed.error.issues.map((i) => `${i.path.join('.') || 'group'}: ${i.message}`).join('; '));
   }
   const spec = parsed.data;
   const seen = new Set<string>();

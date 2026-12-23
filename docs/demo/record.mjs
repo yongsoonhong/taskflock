@@ -33,7 +33,7 @@ const add = (kind, value) => {
 const save = () => writeFileSync(join(work, 'recording.json'), JSON.stringify(frames, null, 1));
 async function watch(server, id, until) {
   for (;;) {
-    const s = await server.call('status', { epicId: id });
+    const s = await server.call('status', { groupId: id });
     add('status', s);
     save();
     if (until(s)) return s;
@@ -43,11 +43,11 @@ async function watch(server, id, until) {
 const settled = (s) => s.counts.running === 0 && !s.tasks.some((t) => t.detail === 'waiting for a free slot');
 
 let server = await connect();
-const spec = JSON.parse(readFileSync(join(work, 'todo-epic.json'), 'utf8'));
-add('note', 'create_epic: 5 user stories');
-const { id } = await server.call('create_epic', { ...spec, repo: join(work, 'todo-app') });
+const spec = JSON.parse(readFileSync(join(work, 'todo-tasks.json'), 'utf8'));
+add('note', 'create_group: 5 tasks');
+const { id } = await server.call('create_group', { ...spec, repo: join(work, 'todo-app') });
 add('note', 'start');
-await server.call('start', { epicId: id });
+await server.call('start', { groupId: id });
 await watch(server, id, (s) => s.tasks.some((t) => t.sessionId));
 
 add('note', 'client disconnected; the runs continue');
@@ -58,22 +58,22 @@ add('note', 'client reconnected');
 const before = await watch(server, id, settled);
 console.log('first pass', JSON.stringify(before.counts), `${Math.round((Date.now() - start) / 1000)}s`);
 
-const us1 = before.tasks.find((t) => t.key === 'US1');
+const first = before.tasks.find((t) => t.key === 'T1');
 const message = 'PR review: reject text longer than 100 characters with the error "text is too long (max 100)", and add a test for it.';
 // Proves the follow-up changes behaviour: the same command must pass before and fail after.
-const { worktree } = await server.call('get_result', { epicId: id, key: 'US1' });
+const { worktree } = await server.call('get_result', { groupId: id, key: 'T1' });
 const acceptsLongText = () => spawnSync(process.execPath, ['todo.mjs', 'add', 'x'.repeat(101)], {
   cwd: worktree, env: { ...process.env, TODO_FILE: join(work, 'check.json') },
 }).status === 0;
 const acceptedBefore = acceptsLongText();
-add('note', 'resume_task US1: "PR review: reject text longer than 100 characters"');
-await server.call('resume_task', { epicId: id, key: 'US1', message });
-const after = (await watch(server, id, settled)).tasks.find((t) => t.key === 'US1');
+add('note', 'resume_task T1: "PR review: reject text longer than 100 characters"');
+await server.call('resume_task', { groupId: id, key: 'T1', message });
+const after = (await watch(server, id, settled)).tasks.find((t) => t.key === 'T1');
 add('note', 'same session, new commit');
 save();
 await server.close();
 console.log(JSON.stringify({
-  state: after.state, sameSession: us1.sessionId === after.sessionId, newCommit: us1.commit !== after.commit, runs: after.runs,
+  state: after.state, sameSession: first.sessionId === after.sessionId, newCommit: first.commit !== after.commit, runs: after.runs,
   longTextAccepted: { before: acceptedBefore, after: acceptsLongText() },
   seconds: Math.round((Date.now() - start) / 1000),
 }));

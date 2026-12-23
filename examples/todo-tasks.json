@@ -5,36 +5,36 @@
   "allow": ["Bash(node --test)", "Bash(node todo.mjs *)"],
   "tasks": [
     {
-      "key": "US1",
+      "key": "T1",
       "title": "Add an item",
       "model": "sonnet",
       "prompt": "Create commands/add.mjs. `todo add buy milk` stores a new item with the text \"buy milk\" and prints `added #1 buy milk`. Ids count up from the highest existing id. Empty text is an error. Add a node:test file test/add.test.mjs. Use only store.mjs and Node built-ins; do not change other files."
     },
     {
-      "key": "US2",
+      "key": "T2",
       "title": "List items",
       "model": "sonnet",
       "prompt": "Create commands/list.mjs. `todo list` prints one line per item, `[ ] #1 buy milk` or `[x] #1 buy milk`, or `nothing to do` when there are none. Add a node:test file test/list.test.mjs. Use only store.mjs and Node built-ins; do not change other files."
     },
     {
-      "key": "US3",
+      "key": "T3",
       "title": "Complete an item",
       "model": "sonnet",
-      "dependsOn": ["US1"],
+      "dependsOn": ["T1"],
       "prompt": "Create commands/done.mjs. `todo done 1` marks item 1 as done and prints `done #1 buy milk`. An unknown id is an error. Add a node:test file test/done.test.mjs that uses the add command. Do not change other files."
     },
     {
-      "key": "US4",
+      "key": "T4",
       "title": "Remove an item",
       "model": "sonnet",
-      "dependsOn": ["US1"],
+      "dependsOn": ["T1"],
       "prompt": "Create commands/remove.mjs. `todo remove 1` deletes item 1 and prints `removed #1 buy milk`. An unknown id is an error. Add a node:test file test/remove.test.mjs that uses the add command. Do not change other files."
     },
     {
-      "key": "US5",
+      "key": "T5",
       "title": "End-to-end test and docs",
       "model": "sonnet",
-      "dependsOn": ["US2", "US3", "US4"],
+      "dependsOn": ["T2", "T3", "T4"],
       "prompt": "Add test/e2e.test.mjs, which runs todo.mjs as a child process through add, list, done, list, remove, list and checks the output. Write README.md documenting every command with an example. Run all tests with `node --test` and make sure they pass. If a command has a bug, report blocked instead of fixing it."
     }
   ]

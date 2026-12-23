@@ -1,4 +1,4 @@
-import type { EpicView, ViewState } from '../core/herd.ts';
+import type { GroupView, ViewState } from '../core/herd.ts';
 
 const LOOK: Record<ViewState, [icon: string, color: number]> = {
   pending: ['·', 90], queued: ['·', 90], running: ['▶', 36], done: ['✔', 32],
@@ -7,7 +7,7 @@ const LOOK: Record<ViewState, [icon: string, color: number]> = {
 
 const fit = (s: string, width: number): string => (s.length > width ? `${s.slice(0, width - 1)}…` : s.padEnd(width));
 
-export function renderEpic(e: EpicView, opts: { color: boolean; width: number }): string {
+export function renderGroup(e: GroupView, opts: { color: boolean; width: number }): string {
   const paint = (code: number, s: string): string => (opts.color ? `\x1b[${code}m${s}\x1b[0m` : s);
   const keyWidth = Math.max(4, ...e.tasks.map((t) => t.key.length));
   const titleWidth = Math.min(34, Math.max(5, ...e.tasks.map((t) => t.title.length)));

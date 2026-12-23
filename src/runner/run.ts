@@ -6,7 +6,7 @@ import { tickMs } from '../core/config.ts';
 import { schedule } from '../core/schedule.ts';
 import { commitAll, ensureWorktree, mergeCommit } from '../git/git.ts';
 import type { Store } from '../store/store.ts';
-import { UserError, type Epic, type Outcome, type Task, type TaskState } from '../types.ts';
+import { UserError, type Group, type Outcome, type Task, type TaskState } from '../types.ts';
 import { runCli, type Running } from './process.ts';
 
 interface Final {
@@ -17,18 +17,18 @@ interface Final {
   costUsd?: number | undefined;
 }
 
-export function buildPrompt(epic: Epic, task: Task): string {
+export function buildPrompt(group: Group, task: Task): string {
   if (task.sessionStarted) return task.nextMessage ?? 'Continue the task.';
   return [
-    `You are working on one task of "${epic.name}".`,
+    `You are working on one task of "${group.name}".`,
     `Task ${task.key}: ${task.title}`,
     task.prompt,
     ...(task.nextMessage ? [`Additional instructions: ${task.nextMessage}`] : []),
     'Rules:\n'
     + '- You are in your own git worktree. Work only inside the current directory.\n'
     + '- Do not commit, push or switch branches: that is done for you after you finish.\n'
-    + `- Create and edit files with your file tools. ${epic.allow.length
-      ? `Only these other tool uses are allowed: ${epic.allow.join(', ')}.` : 'Shell commands are not allowed.'}\n`
+    + `- Create and edit files with your file tools. ${group.allow.length
+      ? `Only these other tool uses are allowed: ${group.allow.join(', ')}.` : 'Shell commands are not allowed.'}\n`
     + '- Nobody can answer questions while you work. If you need a decision, stop and report status "blocked" with your question.\n'
     + '- Report "done" only if the task is complete.',
   ].join('\n\n');
@@ -46,24 +46,24 @@ export function judge(outcome: Outcome): Final {
 }
 
 /** Body of the detached process that owns one run of one task. */
-export async function runTask(store: Store, epicId: string, key: string, runNo: number): Promise<void> {
-  const epic = store.epic(epicId);
-  const task = store.task(epicId, key);
+export async function runTask(store: Store, groupId: string, key: string, runNo: number): Promise<void> {
+  const group = store.group(groupId);
+  const task = store.task(groupId, key);
   const mine = { state: 'running' as const, runNo };
-  if (!epic || !task || !store.updateTask(epicId, key, { runnerPid: process.pid, heartbeatAt: Date.now() }, mine)) return;
-  const logPath = store.runs(epicId, key).at(-1)!.logPath;
+  if (!group || !task || !store.updateTask(groupId, key, { runnerPid: process.pid, heartbeatAt: Date.now() }, mine)) return;
+  const logPath = store.runs(groupId, key).at(-1)!.logPath;
   mkdirSync(dirname(logPath), { recursive: true });
 
   const parser = adapters[task.cli].parser();
   let running: Running | undefined;
   let stop: 'cancelled' | 'timeout' | undefined;
   let activityAt = Date.now();
-  const deadline = Date.now() + epic.timeoutMinutes * 60_000;
+  const deadline = Date.now() + group.timeoutMinutes * 60_000;
   const tick = (): void => {
-    const owned = store.updateTask(epicId, key, {
+    const owned = store.updateTask(groupId, key, {
       heartbeatAt: Date.now(), activityAt, ...(parser.activity ? { activity: parser.activity } : {}),
     }, mine);
-    const cancelled = !owned || store.task(epicId, key)!.cancelRequested;
+    const cancelled = !owned || store.task(groupId, key)!.cancelRequested;
     if (!stop && (cancelled || Date.now() > deadline)) stop = cancelled ? 'cancelled' : 'timeout';
     if (stop) running?.kill();
   };
@@ -77,36 +77,36 @@ export async function runTask(store: Store, epicId: string, key: string, runNo: 
   }
   clearInterval(timer);
   if (stop === 'cancelled') final = { state: 'cancelled', reason: null, costUsd: final.costUsd };
-  if (stop === 'timeout') final = { state: 'failed', reason: `stopped after ${epic.timeoutMinutes} minutes`, costUsd: final.costUsd };
+  if (stop === 'timeout') final = { state: 'failed', reason: `stopped after ${group.timeoutMinutes} minutes`, costUsd: final.costUsd };
 
-  store.updateTask(epicId, key, {
+  store.updateTask(groupId, key, {
     state: final.state, reason: final.reason, runnerPid: null, childPid: null, cancelRequested: false,
     // The message is spent once a session has received it; otherwise a retry still needs it.
-    ...(store.task(epicId, key)!.sessionStarted ? { nextMessage: null } : {}),
+    ...(store.task(groupId, key)!.sessionStarted ? { nextMessage: null } : {}),
     ...(final.summary !== undefined ? { summary: final.summary } : {}),
     ...(final.commit ? { commit: final.commit } : {}),
   }, mine);
-  store.endRun(epicId, key, runNo, final.state, final.commit ?? null, final.costUsd);
-  schedule(store, epicId);
+  store.endRun(groupId, key, runNo, final.state, final.commit ?? null, final.costUsd);
+  schedule(store, groupId);
 
   async function work(): Promise<Final> {
     const { worktree, branch } = task!;
     const exe = findExecutable(adapters[task!.cli]);
-    await ensureWorktree(epic!.repo, worktree, branch, epic!.baseCommit);
+    await ensureWorktree(group!.repo, worktree, branch, group!.baseCommit);
     for (const dep of task!.dependsOn) {
-      const commit = store.task(epicId, dep)?.commit;
+      const commit = store.task(groupId, dep)?.commit;
       if (!commit) throw new UserError(`${dep} has no commit`);
       const conflicts = mergeCommit(worktree, commit, `${dep} into ${key}`);
       if (conflicts.length) return { state: 'blocked', reason: `merging ${dep} conflicts in ${conflicts.join(', ')}; merge ${dep}'s branch in the worktree, then resume` };
     }
 
-    const prompt = finalPrompt(task!.cli, buildPrompt(epic!, task!));
+    const prompt = finalPrompt(task!.cli, buildPrompt(group!, task!));
     const promptFile = `${logPath}.prompt.txt`;
     writeFileSync(promptFile, prompt);
     writeFileSync(logPath, '');
     if (stop) return { state: 'cancelled', reason: null };
     const command = adapters[task!.cli].command({
-      sessionId: task!.sessionId!, resume: task!.sessionStarted, prompt, promptFile, model: task!.model, allow: epic!.allow,
+      sessionId: task!.sessionId!, resume: task!.sessionStarted, prompt, promptFile, model: task!.model, allow: group!.allow,
     });
     let confirmed = task!.sessionStarted;
     running = runCli(exe, command, worktree, parser, (line) => {
@@ -114,10 +114,10 @@ export async function runTask(store: Store, epicId: string, key: string, runNo: 
       activityAt = Date.now();
       if (!confirmed && parser.sessionId) {
         confirmed = true;
-        store.updateTask(epicId, key, { sessionId: parser.sessionId, sessionStarted: true }, mine);
+        store.updateTask(groupId, key, { sessionId: parser.sessionId, sessionStarted: true }, mine);
       }
     });
-    store.updateTask(epicId, key, { childPid: running.pid ?? null }, mine);
+    store.updateTask(groupId, key, { childPid: running.pid ?? null }, mine);
     const { code, stderr } = await running.exit;
     if (stderr) appendFileSync(`${logPath}.stderr.txt`, stderr);
 

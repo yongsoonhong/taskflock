@@ -10,21 +10,21 @@ afterEach(() => s.cleanup());
 
 const task = (key: string, prompt: string, extra: object = {}) => ({ key, title: `Story ${key}`, prompt, ...extra });
 const create = (tasks: object[], extra: object = {}): string =>
-  s.herd.create({ name: 'My Epic', repo: s.repo, tasks, ...extra }).id;
+  s.herd.create({ name: 'My Group', repo: s.repo, tasks, ...extra }).id;
 const show = (ref: string, file: string): string => git(s.repo, 'show', `${ref}:${file}`);
 
 describe.each(['claude', 'grok'])('with %s', (cli) => {
   test('runs, commits on its own branch, then resumes the same session', async () => {
-    const id = create([task('US1', 'WRITE a.txt=one', { cli })]);
+    const id = create([task('T1', 'WRITE a.txt=one', { cli })]);
     expect(s.herd.start(id).tasks[0]!.state).toBe('running');
-    const first = taskOf(await settle(s.herd, id), 'US1');
+    const first = taskOf(await settle(s.herd, id), 'T1');
     expect(first).toMatchObject({ state: 'done', detail: 'did the work', runs: 1, sessionId: expect.any(String) });
     expect(show(first.branch, 'a.txt')).toBe('one');
     expect(git(s.repo, 'rev-parse', first.branch)).toBe(first.commit);
-    expect(git(s.repo, 'log', '-1', '--format=%s', first.branch)).toBe('US1: Story US1');
+    expect(git(s.repo, 'log', '-1', '--format=%s', first.branch)).toBe('T1: Story T1');
 
-    s.herd.resume(id, 'US1', 'RECALL\nWRITE a.txt=two');
-    const second = taskOf(await settle(s.herd, id), 'US1');
+    s.herd.resume(id, 'T1', 'RECALL\nWRITE a.txt=two');
+    const second = taskOf(await settle(s.herd, id), 'T1');
     expect(second).toMatchObject({ state: 'done', runs: 2, sessionId: first.sessionId });
     expect(second.detail).toBe('first message was: a.txt=one');
     expect(show(second.branch, 'a.txt')).toBe('two');
@@ -59,7 +59,7 @@ test('refuses misuse', async () => {
   expect(() => create([task('A', 'x')], { repo: s.dir })).toThrow(/not a git repository/);
   expect(() => create([task('A', 'x')], { repo: 'relative' })).toThrow(/absolute/);
   expect(() => create([task('A', 'x')], { base: 'nope' })).toThrow(/unknown base/);
-  expect(() => s.herd.status('nope')).toThrow(/unknown epic/);
+  expect(() => s.herd.status('nope')).toThrow(/unknown group/);
   const id = create([task('A', 'SLEEP 1000')]);
   expect(() => s.herd.resume(id, 'A', 'x')).toThrow(/not been started/);
   s.herd.start(id);

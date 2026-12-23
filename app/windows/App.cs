@@ -44,7 +44,7 @@ static class Text
         { "nStuck", new[] { "stuck", "卡住" } }, { "nWaiting", new[] { "waiting", "等待" } }, { "nStopped", new[] { "stopped", "已停止" } },
         { "hint", new[] { "Reply or ask for a change…", "回复，或说要改什么…" } }, { "send", new[] { "Send", "发送" } },
         { "stop", new[] { "Stop this task", "停止这个任务" } }, { "stopAll", new[] { "Stop all", "全部停止" } },
-        { "start", new[] { "Start", "开始" } }, { "open", new[] { "Open epic file…", "打开任务文件…" } },
+        { "start", new[] { "Start", "开始" } }, { "open", new[] { "Open group file…", "打开任务组文件…" } },
         { "session", new[] { "session", "会话" } }, { "runs", new[] { "runs", "运行次数" } },
         { "allDone", new[] { "All done", "全部做完" } }, { "emptyTitle", new[] { "Nothing here yet", "还没有任务" } },
         { "loading", new[] { "Connecting…", "正在连接…" } },
@@ -53,13 +53,13 @@ static class Text
         { "noBuild", new[] { "taskherd is not built. Run \"npm run build\" first.", "taskherd 还没构建，请先运行 npm run build。" } },
         { "pin", new[] { "Keep on top", "置顶" } }, { "close", new[] { "Close (tasks keep running)", "关闭（任务会继续跑）" } },
         { "more", new[] { "More", "更多" } }, { "fold", new[] { "Show or hide the list", "展开或收起" } }, { "lang", new[] { "中文", "English" } },
-        { "hide", new[] { "Hide this epic", "隐藏这个 Epic" } }, { "hideDone", new[] { "Hide all finished", "隐藏所有做完的" } },
-        { "hidden", new[] { "Show a hidden one", "恢复隐藏的" } }, { "remove", new[] { "Delete this epic…", "删除这个 Epic…" } },
+        { "hide", new[] { "Hide this group", "隐藏这个任务组" } }, { "hideDone", new[] { "Hide all finished", "隐藏所有做完的" } },
+        { "hidden", new[] { "Show a hidden one", "恢复隐藏的" } }, { "remove", new[] { "Delete this group…", "删除这个任务组…" } },
         { "removeAsk", new[] {
             "Delete \"{0}\"?\n\nIts record, logs and work folders are deleted, and its sessions can no longer be resumed from here. The code stays on its git branches.",
             "删除“{0}”？\n\n会删掉它的记录、日志和工作文件夹，之后不能再从这里恢复这些会话。代码仍保留在 git 分支里。" } },
-        { "filter", new[] { "Epic file", "任务文件" } },
-        { "epics", new[] { "{0} epics", "{0} 个 Epic" } }, { "moreEpics", new[] { "{0} more…", "还有 {0} 个…" } }
+        { "filter", new[] { "Group file", "任务组文件" } },
+        { "groups", new[] { "{0} groups", "{0} 个任务组" } }, { "moreGroups", new[] { "{0} more…", "还有 {0} 个…" } }
     };
 
     static readonly Dictionary<string, string> Activity = new Dictionary<string, string> {
@@ -158,8 +158,8 @@ sealed class TaskItem : INotifyPropertyChanged
     }
 }
 
-/// <summary>One of the epics that are not shown, as a row that switches to it.</summary>
-sealed class EpicItem
+/// <summary>One of the groups that are not shown, as a row that switches to it.</summary>
+sealed class GroupItem
 {
     readonly string state;
 
@@ -170,13 +170,13 @@ sealed class EpicItem
     public Brush Color { get { return TaskItem.ColorOf(state); } }
     public string Spoken { get { return Name + ", " + Progress + ", " + Text.Get(state); } }
 
-    public EpicItem(IDictionary<string, object> epic)
+    public GroupItem(IDictionary<string, object> group)
     {
-        var counts = (IDictionary<string, object>)epic["counts"];
+        var counts = (IDictionary<string, object>)group["counts"];
         Func<string, int> n = k => Convert.ToInt32(counts[k]);
-        Id = (string)epic["id"];
-        Name = (string)epic["name"];
-        Progress = n("done") + "/" + ((ArrayList)epic["tasks"]).Count;
+        Id = (string)group["id"];
+        Name = (string)group["name"];
+        Progress = n("done") + "/" + ((ArrayList)group["tasks"]).Count;
         state = n("stuck") > 0 ? "blocked" : n("running") > 0 ? "running" : n("waiting") > 0 ? "queued" : n("cancelled") > 0 ? "cancelled" : "done";
     }
 }
@@ -256,7 +256,7 @@ sealed class MainWindow
     readonly ObservableCollection<TaskItem> tasks = new ObservableCollection<TaskItem>();
     readonly DispatcherTimer toastTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(8) };
     readonly string languageFile, positionFile;
-    List<IDictionary<string, object>> epics;
+    List<IDictionary<string, object>> groups;
     List<IDictionary<string, object>> hidden = new List<IDictionary<string, object>>();
     string current, shown, others;
     const int MaxOthers = 4;
@@ -342,7 +342,7 @@ sealed class MainWindow
         Get<StackPanel>("Edge").Effect = new DropShadowEffect { ShadowDepth = 0, BlurRadius = 4, Color = glow };
         Get<Grid>("Glow").Effect = new DropShadowEffect { ShadowDepth = 0, BlurRadius = 9, Color = glow };
         foreach (var t in tasks) t.Refresh();
-        Get<ItemsControl>("Epics").Items.Refresh();
+        Get<ItemsControl>("Groups").Items.Refresh();
     }
 
     /// <summary>While in use, shows the buttons and a soft backing. Otherwise nothing but the content.</summary>
@@ -400,12 +400,12 @@ sealed class MainWindow
         switch ((string)m["type"])
         {
             case "status":
-                epics = ((ArrayList)m["epics"]).Cast<IDictionary<string, object>>().ToList();
+                groups = ((ArrayList)m["groups"]).Cast<IDictionary<string, object>>().ToList();
                 hidden = ((ArrayList)m["hidden"]).Cast<IDictionary<string, object>>().ToList();
                 Render();
                 break;
-            case "opened": // arrives just before the status that contains the new epic
-                current = (string)m["epicId"];
+            case "opened": // arrives just before the status that contains the new group
+                current = (string)m["groupId"];
                 break;
             case "error":
                 Toast((string)m["message"]);
@@ -421,7 +421,7 @@ sealed class MainWindow
         toastTimer.Start();
     }
 
-    int Index { get { return Math.Max(0, epics.FindIndex(e => (string)e["id"] == current)); } }
+    int Index { get { return Math.Max(0, groups.FindIndex(e => (string)e["id"] == current)); } }
 
     static Visibility If(bool visible) { return visible ? Visibility.Visible : Visibility.Collapsed; }
 
@@ -440,15 +440,15 @@ sealed class MainWindow
         Get<Button>("Start").Content = Text.Get("start");
         Get<Grid>("Head").Visibility = Get<StackPanel>("Body").Visibility = If(!folded);
 
-        var any = epics != null && epics.Count > 0;
-        Get<Button>("Open").Visibility = If(epics != null && !any);
+        var any = groups != null && groups.Count > 0;
+        Get<Button>("Open").Visibility = If(groups != null && !any);
         if (!any)
         {
             tasks.Clear();
             Get<StackPanel>("Others").Visibility = Visibility.Collapsed;
-            Get<TextBlock>("EpicName").Text = "taskherd";
+            Get<TextBlock>("GroupName").Text = "taskherd";
             var counts0 = Get<TextBlock>("Counts");
-            counts0.Text = Text.Get(problem == "noNode" || problem == "noBuild" ? problem : epics == null ? "loading" : "emptyTitle");
+            counts0.Text = Text.Get(problem == "noNode" || problem == "noBuild" ? problem : groups == null ? "loading" : "emptyTitle");
             counts0.ToolTip = counts0.Text;
             Get<TextBlock>("RingText").Text = "";
             Get<System.Windows.Shapes.Path>("Ring").Data = null;
@@ -456,10 +456,10 @@ sealed class MainWindow
             return;
         }
 
-        var epic = epics[Index];
-        current = (string)epic["id"];
-        var rows = ((ArrayList)epic["tasks"]).Cast<IDictionary<string, object>>().ToList();
-        // Two epics can use the same keys, so the keys alone do not tell them apart.
+        var group = groups[Index];
+        current = (string)group["id"];
+        var rows = ((ArrayList)group["tasks"]).Cast<IDictionary<string, object>>().ToList();
+        // Two groups can use the same keys, so the keys alone do not tell them apart.
         if (shown != current || !rows.Select(r => (string)r["key"]).SequenceEqual(tasks.Select(t => t.Key)))
         {
             tasks.Clear();
@@ -469,13 +469,13 @@ sealed class MainWindow
         // Items are updated in place, so open rows and half-written replies survive.
         for (var i = 0; i < rows.Count; i++) tasks[i].Update(rows[i]);
 
-        var counts = (IDictionary<string, object>)epic["counts"];
+        var counts = (IDictionary<string, object>)group["counts"];
         Func<string, int> n = k => Convert.ToInt32(counts[k]);
         var parts = new List<string>();
         foreach (var c in new[] { new[] { "running", "nRunning" }, new[] { "stuck", "nStuck" }, new[] { "waiting", "nWaiting" }, new[] { "cancelled", "nStopped" } })
             if (n(c[0]) > 0) parts.Add(n(c[0]) + " " + Text.Get(c[1]));
         if (parts.Count == 0) parts.Add(Text.Get("allDone"));
-        Get<TextBlock>("EpicName").Text = (string)epic["name"];
+        Get<TextBlock>("GroupName").Text = (string)group["name"];
         Get<TextBlock>("Counts").Text = string.Join(" · ", parts);
         Get<TextBlock>("Counts").ToolTip = null;
         Get<TextBlock>("RingText").Text = n("done") + "/" + rows.Count;
@@ -485,19 +485,19 @@ sealed class MainWindow
         RenderOthers();
     }
 
-    /// <summary>Lists the other epics, those that are stuck or running first. The menu has the rest.</summary>
+    /// <summary>Lists the other groups, those that are stuck or running first. The menu has the rest.</summary>
     void RenderOthers()
     {
-        var all = epics.Where(e => (string)e["id"] != current).Select(e => new EpicItem(e)).OrderBy(e => e.Active ? 0 : 1).ToList();
+        var all = groups.Where(e => (string)e["id"] != current).Select(e => new GroupItem(e)).OrderBy(e => e.Active ? 0 : 1).ToList();
         Get<StackPanel>("Others").Visibility = If(all.Count > 0);
-        Get<TextBlock>("EpicCount").Text = string.Format(Text.Get("epics"), epics.Count);
-        Get<Button>("MoreEpics").Content = string.Format(Text.Get("moreEpics"), all.Count - MaxOthers);
-        Get<Button>("MoreEpics").Visibility = If(all.Count > MaxOthers);
+        Get<TextBlock>("GroupCount").Text = string.Format(Text.Get("groups"), groups.Count);
+        Get<Button>("MoreGroups").Content = string.Format(Text.Get("moreGroups"), all.Count - MaxOthers);
+        Get<Button>("MoreGroups").Visibility = If(all.Count > MaxOthers);
         // Replaced only when something changed, so a status update does not interrupt a click.
         var now = string.Join("\n", all.Select(e => e.Id + e.Spoken));
         if (now == others) return;
         others = now;
-        Get<ItemsControl>("Epics").ItemsSource = all.Take(MaxOthers).ToList();
+        Get<ItemsControl>("Groups").ItemsSource = all.Take(MaxOthers).ToList();
     }
 
     void Switch(string id)
@@ -525,9 +525,9 @@ sealed class MainWindow
     {
         Action<string, bool, Action> add;
         var menu = NewMenu(at, out add);
-        if (epics != null && epics.Count > 1)
+        if (groups != null && groups.Count > 1)
         {
-            foreach (var e in epics.Take(12))
+            foreach (var e in groups.Take(12))
             {
                 var id = (string)e["id"];
                 add((string)e["name"], id == current, () => Switch(id));
@@ -535,18 +535,18 @@ sealed class MainWindow
             menu.Items.Add(new Separator { Style = (Style)Window.FindResource(MenuItem.SeparatorStyleKey) });
         }
         add(Text.Get("open"), false, OpenFile);
-        if (tasks.Any(t => t.CanStop)) add(Text.Get("stopAll"), false, () => feed.Send(new { action = "cancel", epicId = current }));
+        if (tasks.Any(t => t.CanStop)) add(Text.Get("stopAll"), false, () => feed.Send(new { action = "cancel", groupId = current }));
         Action line = () => menu.Items.Add(new Separator { Style = (Style)Window.FindResource(MenuItem.SeparatorStyleKey) });
-        if (epics != null && epics.Count > 0)
+        if (groups != null && groups.Count > 0)
         {
             line();
             // The two that taskherd would refuse while something runs are left out then.
             if (!tasks.Any(t => t.Active))
             {
-                add(Text.Get("hide"), false, () => feed.Send(new { action = "hide", epicId = current }));
+                add(Text.Get("hide"), false, () => feed.Send(new { action = "hide", groupId = current }));
                 add(Text.Get("remove"), false, Remove);
             }
-            if (epics.Any(Finished)) add(Text.Get("hideDone"), false, () => feed.Send(new { action = "hideDone" }));
+            if (groups.Any(Finished)) add(Text.Get("hideDone"), false, () => feed.Send(new { action = "hideDone" }));
         }
         if (hidden.Count > 0) add(Text.Get("hidden") + " (" + hidden.Count + ")", false, () => OpenHidden(at));
         line();
@@ -556,17 +556,17 @@ sealed class MainWindow
         menu.IsOpen = true;
     }
 
-    static bool Finished(IDictionary<string, object> epic)
+    static bool Finished(IDictionary<string, object> group)
     {
-        return ((ArrayList)epic["tasks"]).Cast<IDictionary<string, object>>().All(t => (string)t["state"] == "done");
+        return ((ArrayList)group["tasks"]).Cast<IDictionary<string, object>>().All(t => (string)t["state"] == "done");
     }
 
     void Remove()
     {
         var id = current;
-        var name = (string)epics[Index]["name"];
+        var name = (string)groups[Index]["name"];
         if (MessageBox.Show(Window, string.Format(Text.Get("removeAsk"), name), "taskherd", MessageBoxButton.OKCancel, MessageBoxImage.Warning, MessageBoxResult.Cancel) == MessageBoxResult.OK)
-            feed.Send(new { action = "remove", epicId = id });
+            feed.Send(new { action = "remove", groupId = id });
     }
 
     void OpenHidden(UIElement at)
@@ -576,7 +576,7 @@ sealed class MainWindow
         foreach (var e in hidden.Take(20))
         {
             var id = (string)e["id"];
-            add((string)e["name"], false, () => feed.Send(new { action = "unhide", epicId = id }));
+            add((string)e["name"], false, () => feed.Send(new { action = "unhide", groupId = id }));
         }
         menu.IsOpen = true;
     }
@@ -607,11 +607,11 @@ sealed class MainWindow
         {
             case "close": Window.Close(); break;
             case "more": OpenMenu(button); break;
-            case "epic": Switch(((EpicItem)button.DataContext).Id); break;
+            case "group": Switch(((GroupItem)button.DataContext).Id); break;
             case "fold": folded = !folded; Render(); break;
             case "open": OpenFile(); break;
-            case "start": feed.Send(new { action = "start", epicId = current }); break;
-            case "stop": feed.Send(new { action = "cancel", epicId = current, key = task.Key }); break;
+            case "start": feed.Send(new { action = "start", groupId = current }); break;
+            case "stop": feed.Send(new { action = "cancel", groupId = current, key = task.Key }); break;
             case "resume": Reply(task); break;
         }
     }
@@ -619,7 +619,7 @@ sealed class MainWindow
     void Reply(TaskItem task)
     {
         if (task.Message.Trim().Length == 0) return;
-        feed.Send(new { action = "resume", epicId = current, key = task.Key, message = task.Message.Trim() });
+        feed.Send(new { action = "resume", groupId = current, key = task.Key, message = task.Message.Trim() });
         task.Message = "";
     }
 

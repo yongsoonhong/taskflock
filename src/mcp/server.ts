@@ -3,7 +3,7 @@ import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js'
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
 import { z } from 'zod';
 import { Herd } from '../core/herd.ts';
-import { epicShape } from '../core/plan.ts';
+import { groupShape } from '../core/plan.ts';
 import { UserError } from '../types.ts';
 
 function reply(fn: () => unknown): CallToolResult {
@@ -15,55 +15,55 @@ function reply(fn: () => unknown): CallToolResult {
   }
 }
 
-const epicId = z.string().describe('Epic id returned by create_epic');
-const key = z.string().describe('Task key, e.g. "US1"');
+const groupId = z.string().describe('Group id returned by create_group');
+const key = z.string().describe('Task key, e.g. "T1"');
 
 export function buildServer(herd: Herd): McpServer {
   const server = new McpServer({ name: 'taskherd', version: '0.1.0' }, {
-    instructions: 'Runs the tasks of an epic as separate AI CLI sessions, each in its own git worktree and branch. '
-      + 'Call create_epic, then start; runs continue in the background, so check status later rather than in a tight loop. '
+    instructions: 'Runs a group of tasks as separate AI CLI sessions, each in its own git worktree and branch. '
+      + 'Call create_group, then start; runs continue in the background, so check status later rather than in a tight loop. '
       + 'For review comments or bug fixes use resume_task, which continues the same session. '
       + 'Nothing is pushed or merged: branches are left for a person to review.',
   });
 
-  server.registerTool('create_epic', {
-    description: 'Register an epic and its tasks. Starts nothing.',
-    inputSchema: epicShape.shape,
+  server.registerTool('create_group', {
+    description: 'Register a group and its tasks. Starts nothing.',
+    inputSchema: groupShape.shape,
   }, (args) => reply(() => herd.create(args)));
 
   server.registerTool('start', {
     description: 'Start pending tasks in the background, in dependency order. Returns immediately.',
-    inputSchema: { epicId, keys: z.array(z.string()).optional().describe('Default: all. Dependencies are included') },
-  }, (a) => reply(() => herd.start(a.epicId, a.keys)));
+    inputSchema: { groupId, keys: z.array(z.string()).optional().describe('Default: all. Dependencies are included') },
+  }, (a) => reply(() => herd.start(a.groupId, a.keys)));
 
   server.registerTool('status', {
     description: 'State of every task: waiting, running, done or stuck (with the reason), plus session id, branch and commit.',
-    inputSchema: { epicId: epicId.optional().describe('Default: all epics that are not hidden') },
+    inputSchema: { groupId: groupId.optional().describe('Default: all groups that are not hidden') },
     annotations: { readOnlyHint: true },
-  }, (a) => reply(() => (a.epicId ? herd.status(a.epicId) : herd.statusAll())));
+  }, (a) => reply(() => (a.groupId ? herd.status(a.groupId) : herd.statusAll())));
 
   server.registerTool('resume_task', {
     description: 'Send a follow-up (answer, review comment, bug report) to a finished or stuck task. '
       + 'Continues the same session on the same branch and adds a commit.',
-    inputSchema: { epicId, key, message: z.string().min(1) },
-  }, (a) => reply(() => herd.resume(a.epicId, a.key, a.message)));
+    inputSchema: { groupId, key, message: z.string().min(1) },
+  }, (a) => reply(() => herd.resume(a.groupId, a.key, a.message)));
 
   server.registerTool('get_result', {
     description: "One task in detail: the agent's summary, worktree path and run history.",
-    inputSchema: { epicId, key },
+    inputSchema: { groupId, key },
     annotations: { readOnlyHint: true },
-  }, (a) => reply(() => herd.result(a.epicId, a.key)));
+  }, (a) => reply(() => herd.result(a.groupId, a.key)));
 
-  server.registerTool('hide_epic', {
-    description: "Take an epic out of the user's overview, or put it back. Deletes nothing. Only when the user asks.",
-    inputSchema: { epicId, hidden: z.boolean().default(true) },
-  }, (a) => reply(() => herd.hide(a.epicId, a.hidden)));
+  server.registerTool('hide_group', {
+    description: "Take a group out of the user's overview, or put it back. Deletes nothing. Only when the user asks.",
+    inputSchema: { groupId, hidden: z.boolean().default(true) },
+  }, (a) => reply(() => herd.hide(a.groupId, a.hidden)));
 
   server.registerTool('cancel', {
     description: 'Stop running tasks and unqueue waiting ones. Files stay in the worktree; the task can be resumed.',
-    inputSchema: { epicId, keys: z.array(z.string()).optional().describe('Default: all') },
+    inputSchema: { groupId, keys: z.array(z.string()).optional().describe('Default: all') },
     annotations: { destructiveHint: true },
-  }, (a) => reply(() => herd.cancel(a.epicId, a.keys)));
+  }, (a) => reply(() => herd.cancel(a.groupId, a.keys)));
 
   return server;
 }

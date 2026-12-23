@@ -11,7 +11,7 @@ afterEach(() => s.cleanup());
 
 const task = (key: string, prompt: string, extra: object = {}) => ({ key, title: `Story ${key}`, prompt, ...extra });
 const create = (tasks: object[], extra: object = {}): string =>
-  s.herd.create({ name: 'My Epic', repo: s.repo, tasks, ...extra }).id;
+  s.herd.create({ name: 'My Group', repo: s.repo, tasks, ...extra }).id;
 const show = (ref: string, file: string): string => git(s.repo, 'show', `${ref}:${file}`);
 
 test('respects order, merges dependencies and limits parallel runs', async () => {
