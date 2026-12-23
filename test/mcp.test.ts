@@ -31,7 +31,7 @@ async function call<T>(client: Client, name: string, args: object): Promise<T> {
 test('an AI client can run an epic, disconnect, come back and resume', async () => {
   const first = await connect();
   expect((await first.listTools()).tools.map((t) => t.name).sort()).toEqual(
-    ['cancel', 'create_epic', 'get_result', 'resume_task', 'start', 'status'],
+    ['cancel', 'create_epic', 'get_result', 'hide_epic', 'resume_task', 'start', 'status'],
   );
   const { id } = await call<EpicView>(first, 'create_epic', {
     name: 'Via MCP', repo: s.repo,

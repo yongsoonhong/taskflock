@@ -25,7 +25,7 @@ test('the desktop app backend opens, starts, resumes, cancels and reports errors
   const state = (key: string) => epic()?.tasks.find((t) => t.key === key);
 
   await until(() => seen.length === 1);
-  expect(seen[0]).toEqual({ type: 'status', epics: [] });
+  expect(seen[0]).toEqual({ type: 'status', epics: [], hidden: [] });
   send({ action: 'open', file });
   await until(() => epic()?.name === '购物车');
   expect(state('A')!.state).toBe('pending');
@@ -37,6 +37,12 @@ test('the desktop app backend opens, starts, resumes, cancels and reports errors
   await until(() => state('A')?.state === 'done');
   send({ action: 'cancel', epicId, key: 'B' });
   await until(() => state('B')?.state === 'cancelled');
+
+  send({ action: 'hide', epicId });
+  await until(() => seen.at(-1)?.epics?.length === 0);
+  expect(seen.at(-1)).toMatchObject({ hidden: [{ id: epicId, name: '购物车' }] });
+  send({ action: 'unhide', epicId });
+  await until(() => epic()?.name === '购物车');
 
   send('not json');
   send({ action: 'resume', epicId, key: 'Z', message: 'x' });

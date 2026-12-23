@@ -38,7 +38,7 @@ export function buildServer(herd: Herd): McpServer {
 
   server.registerTool('status', {
     description: 'State of every task: waiting, running, done or stuck (with the reason), plus session id, branch and commit.',
-    inputSchema: { epicId: epicId.optional().describe('Default: all epics') },
+    inputSchema: { epicId: epicId.optional().describe('Default: all epics that are not hidden') },
     annotations: { readOnlyHint: true },
   }, (a) => reply(() => (a.epicId ? herd.status(a.epicId) : herd.statusAll())));
 
@@ -53,6 +53,11 @@ export function buildServer(herd: Herd): McpServer {
     inputSchema: { epicId, key },
     annotations: { readOnlyHint: true },
   }, (a) => reply(() => herd.result(a.epicId, a.key)));
+
+  server.registerTool('hide_epic', {
+    description: "Take an epic out of the user's overview, or put it back. Deletes nothing. Only when the user asks.",
+    inputSchema: { epicId, hidden: z.boolean().default(true) },
+  }, (a) => reply(() => herd.hide(a.epicId, a.hidden)));
 
   server.registerTool('cancel', {
     description: 'Stop running tasks and unqueue waiting ones. Files stay in the worktree; the task can be resumed.',

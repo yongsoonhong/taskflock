@@ -58,6 +58,12 @@ export async function ensureWorktree(repo: string, path: string, branch: string,
   }
 }
 
+/** True if the worktree holds anything that is not committed on its branch. */
+export const isDirty = (worktree: string): boolean => git(worktree, 'status', '--porcelain') !== '';
+
+/** Deletes the folder. Git itself refuses if there is uncommitted work. The branch stays. */
+export const removeWorktree = (repo: string, path: string): void => void git(repo, 'worktree', 'remove', path);
+
 /** Merges a commit; on conflict restores the worktree and returns the conflicting files. */
 export function mergeCommit(worktree: string, commit: string, label: string): string[] {
   if (tryGit(worktree, 'merge-base', '--is-ancestor', commit, 'HEAD') !== null) return [];

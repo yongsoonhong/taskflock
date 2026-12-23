@@ -133,6 +133,17 @@
         </DataTrigger>
       </DataTemplate.Triggers>
     </DataTemplate>
+
+    <DataTemplate x:Key="EpicRow">
+      <Button Tag="epic" Style="{StaticResource Bare}" Padding="8,4" HorizontalContentAlignment="Stretch" AutomationProperties.Name="{Binding Spoken}" ToolTip="{Binding Name}" ToolTipService.InitialShowDelay="700">
+        <Grid>
+          <Grid.ColumnDefinitions><ColumnDefinition Width="20"/><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+          <Ellipse Width="8" Height="8" HorizontalAlignment="Left" Stroke="{Binding Color}" StrokeThickness="2"/>
+          <TextBlock Grid.Column="1" Text="{Binding Name}" Foreground="{DynamicResource Soft}" FontSize="12" TextTrimming="CharacterEllipsis"/>
+          <TextBlock Grid.Column="2" Text="{Binding Progress}" Foreground="{Binding Color}" FontSize="12" FontWeight="SemiBold" Margin="10,0,0,0"/>
+        </Grid>
+      </Button>
+    </DataTemplate>
   </Window.Resources>
 
   <Grid x:Name="Root">
@@ -168,6 +179,11 @@
           <ScrollViewer x:Name="Scroll" VerticalScrollBarVisibility="Hidden" Focusable="False" Margin="0,6,0,0">
             <ItemsControl x:Name="Tasks" ItemTemplate="{StaticResource TaskRow}" Focusable="False"/>
           </ScrollViewer>
+          <StackPanel x:Name="Others" Margin="0,8,0,0" Visibility="Collapsed">
+            <TextBlock x:Name="EpicCount" Foreground="{DynamicResource Soft}" FontSize="11" FontWeight="SemiBold" Margin="8,0,8,2"/>
+            <ItemsControl x:Name="Epics" ItemTemplate="{StaticResource EpicRow}" Focusable="False"/>
+            <Button x:Name="MoreEpics" Tag="more" Style="{StaticResource Bare}" Foreground="{DynamicResource Soft}" FontSize="12" Padding="28,4,8,4" HorizontalContentAlignment="Left"/>
+          </StackPanel>
           <TextBlock x:Name="Toast" Foreground="{DynamicResource Danger}" FontSize="12" TextWrapping="Wrap" Margin="8,6,8,0" Visibility="Collapsed"/>
           <Button x:Name="Start" Style="{StaticResource Pill}" Tag="start" Margin="6,8,0,2"/>
           <Button x:Name="Open" Style="{StaticResource Pill}" Tag="open" Margin="6,8,0,2"/>

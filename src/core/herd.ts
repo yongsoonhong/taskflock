@@ -1,7 +1,7 @@
 import { randomBytes, randomUUID } from 'node:crypto';
-import { existsSync } from 'node:fs';
+import { existsSync, rmSync } from 'node:fs';
 import { isAbsolute, join } from 'node:path';
-import { repoRoot, resolveCommit } from '../git/git.ts';
+import { isDirty, removeWorktree, repoRoot, resolveCommit } from '../git/git.ts';
 import { isAlive } from '../runner/process.ts';
 import { Store } from '../store/store.ts';
 import { UserError, type Epic, type Run, type Task, type TaskState } from '../types.ts';
@@ -26,6 +26,7 @@ export interface TaskView {
 export interface EpicView {
   id: string;
   name: string;
+  hidden: boolean;
   counts: { waiting: number; running: number; done: number; stuck: number; cancelled: number };
   tasks: TaskView[];
 }
@@ -64,7 +65,7 @@ export class Herd {
     const now = Date.now();
     const { tasks, name, maxParallel, timeoutMinutes, stallMinutes, allow } = spec;
     this.store.insertEpic(
-      { id, name, repo, baseCommit, maxParallel, timeoutMinutes, stallMinutes, allow, createdAt: now },
+      { id, name, repo, baseCommit, maxParallel, timeoutMinutes, stallMinutes, allow, hidden: false, createdAt: now },
       tasks.map((t, position): Task => ({
         ...t, epicId: id, position, state: 'pending', reason: null, summary: null,
         sessionId: null, sessionStarted: false, branch: `taskherd/${id}/${t.key}`,
@@ -94,6 +95,7 @@ export class Herd {
         this.store.updateTask(epicId, key, { state: 'queued', sessionId: randomUUID() }, { state: 'pending', runNo: 0 });
       }
     });
+    this.store.setHidden(epicId, false); // work in progress should be seen
     schedule(this.store, epicId);
     return this.status(epicId);
   }
@@ -117,6 +119,7 @@ export class Herd {
         ...(t.sessionStarted ? {} : { sessionId: randomUUID() }),
       });
     });
+    this.store.setHidden(epicId, false);
     schedule(this.store, epicId);
     return this.status(epicId);
   }
@@ -145,6 +148,7 @@ export class Herd {
     return {
       id: epic.id,
       name: epic.name,
+      hidden: epic.hidden,
       counts: {
         waiting: count('pending', 'queued'), running: count('running'), done: count('done'),
         stuck: count(...STUCK), cancelled: count('cancelled'),
@@ -153,8 +157,48 @@ export class Herd {
     };
   }
 
-  statusAll(): EpicView[] {
-    return this.store.epics().map((e) => this.status(e.id));
+  /** Every epic, newest first; hidden ones only on request. */
+  statusAll(includeHidden = false): EpicView[] {
+    return this.store.epics().filter((e) => includeHidden || !e.hidden).map((e) => this.status(e.id));
+  }
+
+  /** Takes an epic out of overviews, or puts it back. Nothing is deleted. */
+  hide(epicId: string, hidden = true): EpicView {
+    this.#refuseNested();
+    if (hidden) this.#refuseRunning(epicId);
+    this.#epic(epicId);
+    this.store.setHidden(epicId, hidden);
+    return this.status(epicId);
+  }
+
+  /** Hides every epic whose tasks are all done. Returns how many. */
+  hideDone(): number {
+    const done = this.statusAll().filter((e) => e.counts.done === e.tasks.length);
+    for (const e of done) this.hide(e.id);
+    return done.length;
+  }
+
+  /**
+   * Deletes an epic's record, logs and worktrees. Its branches, and so all committed work, stay.
+   * Refuses while something runs or a worktree has uncommitted changes.
+   */
+  remove(epicId: string): void {
+    this.#refuseNested();
+    const epic = this.#epic(epicId);
+    this.#refuseRunning(epicId);
+    const tasks = this.store.tasks(epicId);
+    const alive = tasks.find((t) => isAlive(t.childPid));
+    if (alive) throw new UserError(`the agent process of ${alive.key} (pid ${alive.childPid}) is still running; stop it first`);
+    const present = tasks.filter((t) => existsSync(t.worktree));
+    const dirty = present.filter((t) => isDirty(t.worktree)).map((t) => t.key);
+    if (dirty.length) {
+      throw new UserError(`uncommitted work in ${dirty.join(', ')} would be lost (see ${join(home(), 'worktrees', epicId)}); commit or discard it first, or hide the epic`);
+    }
+    for (const t of present) removeWorktree(epic.repo, t.worktree);
+    for (const kind of ['worktrees', 'logs']) {
+      rmSync(join(home(), kind, epicId), { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+    }
+    this.store.deleteEpic(epicId);
   }
 
   result(epicId: string, key: string): ResultView {
@@ -165,6 +209,11 @@ export class Herd {
 
   #refuseNested(): void {
     if (process.env[NESTED_ENV]) throw new UserError('agents started by taskherd cannot manage taskherd sessions');
+  }
+
+  #refuseRunning(epicId: string): void {
+    const running = this.status(epicId).tasks.filter((t) => t.state === 'running' || t.state === 'stalled').map((t) => t.key);
+    if (running.length) throw new UserError(`${running.join(', ')} still running; wait or cancel first`);
   }
 
   #epic(id: string): Epic {

@@ -20,7 +20,7 @@ const SCHEMA = `
 CREATE TABLE IF NOT EXISTS epics (
   id TEXT PRIMARY KEY, name TEXT NOT NULL, repo TEXT NOT NULL, baseCommit TEXT NOT NULL,
   maxParallel INTEGER NOT NULL, timeoutMinutes REAL NOT NULL, stallMinutes REAL NOT NULL,
-  allow TEXT NOT NULL, createdAt INTEGER NOT NULL
+  allow TEXT NOT NULL, createdAt INTEGER NOT NULL, hidden INTEGER NOT NULL DEFAULT 0
 ) STRICT;
 CREATE TABLE IF NOT EXISTS tasks (
   epicId TEXT NOT NULL REFERENCES epics(id), key TEXT NOT NULL, position INTEGER NOT NULL,
@@ -40,7 +40,7 @@ CREATE TABLE IF NOT EXISTS runs (
 type Row = Record<string, unknown>;
 type Value = string | number | null;
 
-const toEpic = (r: Row): Epic => ({ ...r, allow: JSON.parse(r.allow as string) }) as unknown as Epic;
+const toEpic = (r: Row): Epic => ({ ...r, allow: JSON.parse(r.allow as string), hidden: r.hidden === 1 }) as unknown as Epic;
 const toTask = (r: Row): Task => ({
   ...r,
   model: r.model ?? undefined,
@@ -64,6 +64,16 @@ export class Store {
     this.#db = new DatabaseSync(join(dir, 'taskherd.db'), { timeout: 10_000 });
     this.#db.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;');
     this.#db.exec(SCHEMA);
+    // Databases made before epics could be hidden.
+    if (!this.#hasHidden()) {
+      this.transaction(() => {
+        if (!this.#hasHidden()) this.#db.exec('ALTER TABLE epics ADD COLUMN hidden INTEGER NOT NULL DEFAULT 0');
+      });
+    }
+  }
+
+  #hasHidden(): boolean {
+    return this.#db.prepare("SELECT 1 FROM pragma_table_info('epics') WHERE name = 'hidden'").get() !== undefined;
   }
 
   close(): void {
@@ -104,6 +114,17 @@ export class Store {
   epic(id: string): Epic | undefined {
     const r = this.#db.prepare('SELECT * FROM epics WHERE id = ?').get(id);
     return r && toEpic(r);
+  }
+
+  setHidden(id: string, hidden: boolean): void {
+    this.#db.prepare('UPDATE epics SET hidden = ? WHERE id = ?').run(Number(hidden), id);
+  }
+
+  deleteEpic(id: string): void {
+    this.transaction(() => {
+      for (const table of ['runs', 'tasks']) this.#db.prepare(`DELETE FROM ${table} WHERE epicId = ?`).run(id);
+      this.#db.prepare('DELETE FROM epics WHERE id = ?').run(id);
+    });
   }
 
   epics(): Epic[] {

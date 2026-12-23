@@ -12,10 +12,13 @@ const HELP = `taskherd - run the tasks of an epic as separate, resumable AI CLI 
 
   taskherd create <epic.json> [--start]     register an epic ("repo" may be relative to the file)
   taskherd start <epic> [task...]           start all or some tasks in the background
-  taskherd status [epic] [--watch] [--json]
+  taskherd status [epic] [--watch] [--json] [--all]
   taskherd result <epic> <task>             summary, worktree and run history, as JSON
   taskherd resume <epic> <task> <message>   continue the same session with a follow-up
   taskherd cancel <epic> [task...]
+  taskherd hide <epic> | --done             take an epic, or all finished ones, off the overview
+  taskherd unhide <epic>                    put it back (find it with status --all)
+  taskherd remove <epic>                    delete its record, logs and worktrees; branches stay
   taskherd app [--build]                    open the desktop app (Windows)
   taskherd doctor <claude|grok> [--model m] [--details]
                                             test a real CLI in a temporary repo (uses a little quota)
@@ -36,7 +39,7 @@ async function main(argv: string[]): Promise<number> {
     args: argv,
     allowPositionals: true,
     options: {
-      build: { type: 'boolean' }, start: { type: 'boolean' }, watch: { type: 'boolean', short: 'w' }, json: { type: 'boolean' },
+      all: { type: 'boolean' }, build: { type: 'boolean' }, done: { type: 'boolean' }, start: { type: 'boolean' }, watch: { type: 'boolean', short: 'w' }, json: { type: 'boolean' },
       model: { type: 'string' }, details: { type: 'boolean' }, help: { type: 'boolean', short: 'h' },
     },
   });
@@ -96,11 +99,22 @@ async function main(argv: string[]): Promise<number> {
       case 'cancel':
         console.log(show([herd.cancel(need(0, 'epic'), args.slice(1))]));
         return 0;
+      case 'hide':
+        if (opt.done) console.log(`Hidden: ${herd.hideDone()}`);
+        else console.log(`Hidden: ${herd.hide(need(0, 'epic')).name}`);
+        return 0;
+      case 'unhide':
+        console.log(show([herd.hide(need(0, 'epic'), false)]));
+        return 0;
+      case 'remove':
+        herd.remove(need(0, 'epic'));
+        console.log('Removed. Its branches are still in the repository.');
+        return 0;
       case 'result':
         console.log(JSON.stringify(herd.result(need(0, 'epic'), need(1, 'task')), null, 2));
         return 0;
       case 'status': {
-        const read = (): EpicView[] => (args[0] ? [herd.status(args[0])] : herd.statusAll());
+        const read = (): EpicView[] => (args[0] ? [herd.status(args[0])] : herd.statusAll(opt.all));
         if (opt.json) {
           console.log(JSON.stringify(read(), null, 2));
           return 0;

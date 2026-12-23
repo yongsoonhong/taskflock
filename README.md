@@ -24,7 +24,7 @@ taskherd never pushes, and never touches your own checkout. You review and merge
 
 <img src="docs/app.png" width="750" alt="A small floating list of tasks with a progress ring, the same list in use with a question and reply box, and the list folded into just the ring.">
 
-On Windows, `taskherd app` puts a small floating list on your desktop. It has no background of its own: at rest you see only the progress ring, the tasks and their state. Point at it for the menu and a soft backing, click a task to read its question and reply, or click the ring to fold it away. Drag it anywhere. Closing it does not stop the tasks. The interface is in English and Chinese.
+On Windows, `taskherd app` puts a small floating list on your desktop. It has no background of its own: at rest you see only the progress ring, the tasks and their state. Point at it for the menu and a soft backing, click a task to read its question and reply, or click the ring to fold it away. With more than one epic, the others are listed below with their progress: click one to switch. Drag it anywhere. Closing it does not stop the tasks. The interface is in English and Chinese.
 
 The text turns dark or light to suit what is behind it. For that, the app reads the brightness of a thin strip of screen beside itself once a second, and keeps nothing.
 
@@ -79,6 +79,7 @@ Then ask, for example: *"Split this feature into user stories, run them with tas
 | `status` | State, reason, session id, branch and commit of every task |
 | `resume_task` | Send a follow-up to a task's session |
 | `get_result` | One task's summary, worktree and run history |
+| `hide_epic` | Take an epic off the overview, or put it back |
 | `cancel` | Stop running tasks and unqueue waiting ones |
 
 ### Teach your AI when to use it
@@ -88,6 +89,10 @@ An assistant that starts its own sub-agents, or calls another CLI from a shell, 
 ```sh
 cp -r skills/taskherd ~/.claude/skills/
 ```
+
+### Tidy up
+
+`taskherd hide <epic>` takes an epic off the overview and `hide --done` does so for all finished ones; `unhide` brings one back, and so does resuming one of its tasks. `taskherd remove <epic>` deletes its record, logs and worktrees. Branches always stay, and it refuses if a worktree has uncommitted work. The desktop app has the same in its menu.
 
 ### Epic file
 
@@ -151,7 +156,7 @@ stateDiagram-v2
 - "Done" is the agent's own claim. Review the branch, or run your tests on it.
 - If you resume a task that others were built on, they do not pick up the change until you resume them too.
 - Claude sessions start without your configured MCP servers.
-- Prompts and agent output are stored unencrypted in `~/.taskherd`. Worktrees there are kept until you remove them with `git worktree remove`.
+- Prompts and agent output are stored unencrypted in `~/.taskherd`. Worktrees there are kept until you `taskherd remove` the epic.
 - Only local sessions are managed, not cloud agents.
 - It uses Node's built-in SQLite, which Node still marks as experimental.
 
@@ -174,9 +179,10 @@ taskherd 为一个 Epic 下的每个子任务开一个独立的 AI CLI 会话（
 - 每个任务有自己的会话、git worktree 和分支，互不影响。
 - 记住会话 ID、分支和最新 commit，收到 PR review 或 QA 反馈后，能回到**同一个会话**继续改。
 - 在一个地方看到所有任务：等待、在跑、做完、卡住，以及卡住的原因。
-- Windows 上运行 `taskherd app`，会出现一个没有背景的悬浮小窗：看状态、回答问题、发修改意见，点圆环可以收起，中英文可切换。
+- Windows 上运行 `taskherd app`，会出现一个没有背景的悬浮小窗：看状态、回答问题、发修改意见，点圆环可以收起，中英文可切换。有多个 Epic 时，下面会列出其他 Epic 和进度，点一下就切换。
 - 同时是 MCP server 和命令行工具，AI 和人都能用；关掉客户端，任务也会继续跑。
 - 附带一个 [skill](skills/taskherd/SKILL.md)：AI 要分派多个写代码的任务时，会先登记到 taskherd，你就能看到进度。
+- 不想再看到的 Epic 可以隐藏或删除，代码分支始终保留。
 - 不会 push，也不会动你自己的工作目录，由你来审查和合并。
 
 Grok 适配器按公开文档编写，只用假 CLI 测试过，尚未经真机验证。可以用 `taskherd doctor grok` 检查。

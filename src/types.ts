@@ -33,6 +33,8 @@ export interface Epic {
   timeoutMinutes: number;
   stallMinutes: number;
   allow: string[];
+  /** Left out of overviews. Purely cosmetic: everything still works. */
+  hidden: boolean;
   createdAt: number;
 }
 

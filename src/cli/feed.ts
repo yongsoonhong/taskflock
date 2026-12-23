@@ -35,9 +35,12 @@ export async function feed(herd: Herd): Promise<void> {
   const send = (o: object): void => void process.stdout.write(JSON.stringify(o) + '\n');
   let last = '';
   const publish = (): void => {
-    const epics = herd.statusAll();
-    const now = JSON.stringify(epics);
-    if (now !== last) send({ type: 'status', epics });
+    const all = herd.statusAll(true);
+    const message = {
+      type: 'status', epics: all.filter((e) => !e.hidden), hidden: all.filter((e) => e.hidden).map(({ id, name }) => ({ id, name })),
+    };
+    const now = JSON.stringify(message);
+    if (now !== last) send(message);
     last = now;
   };
   const handle = (r: Request): void => {
@@ -46,6 +49,12 @@ export async function feed(herd: Herd): Promise<void> {
       case 'start': return void herd.start(id);
       case 'resume': return void herd.resume(id, r.key ?? '', r.message ?? '');
       case 'cancel': return void herd.cancel(id, r.key ? [r.key] : undefined);
+      case 'hide': return void herd.hide(id);
+      case 'unhide':
+        herd.hide(id, false);
+        return send({ type: 'opened', epicId: id });
+      case 'hideDone': return void herd.hideDone();
+      case 'remove': return herd.remove(id);
       case 'open': return send({ type: 'opened', epicId: herd.create(readEpicFile(r.file ?? '')).id });
       default: throw new UserError(`unknown action "${r.action}"`);
     }
