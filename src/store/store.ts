@@ -59,7 +59,7 @@ export class Store {
   readonly #db: Database;
 
   constructor(dir: string) {
-    mkdirSync(dir, { recursive: true });
+    mkdirSync(dir, { recursive: true, mode: 0o700 }); // prompts and logs are private to the user
     const { DatabaseSync } = loadSqlite();
     this.#db = new DatabaseSync(join(dir, 'taskherd.db'), { timeout: 10_000 });
     this.#db.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;');

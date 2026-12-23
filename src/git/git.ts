@@ -4,6 +4,10 @@ import { dirname } from 'node:path';
 
 export class GitError extends Error {}
 
+// Windows looks for programs in the working directory before PATH, so a repository
+// holding its own git.exe would have it run. This turns that off, for child processes too.
+if (process.platform === 'win32') process.env.NoDefaultCurrentDirectoryInExePath = '1';
+
 /** GIT_* variables from a calling hook would redirect git to another repository. */
 export function cleanEnv(env: NodeJS.ProcessEnv = process.env): NodeJS.ProcessEnv {
   return Object.fromEntries(

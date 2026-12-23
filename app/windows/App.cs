@@ -668,6 +668,9 @@ static class Program
     static void Main(string[] args)
     {
         var snapshot = args.Length >= 2 && args[0] == "--snapshot";
+        if (snapshot) args[1] = Path.GetFullPath(args[1]);
+        // Windows looks for "node" in the current directory before PATH; make that our own folder.
+        Environment.CurrentDirectory = AppDomain.CurrentDomain.BaseDirectory;
         bool first;
         using (new Mutex(true, "taskherd-app", out first))
         {

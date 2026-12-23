@@ -28,5 +28,5 @@ export function buildApp(): string {
 }
 
 export function openApp(): void {
-  spawn(buildApp(), [], { detached: true, stdio: 'ignore' }).unref();
+  spawn(buildApp(), [], { cwd: root, detached: true, stdio: 'ignore' }).unref();
 }
