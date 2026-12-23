@@ -14,7 +14,8 @@
   "files": [
     "dist",
     "!dist/app",
-    "app"
+    "app",
+    "skills"
   ],
   "scripts": {
     "build": "tsc",

@@ -81,6 +81,14 @@ Then ask, for example: *"Split this feature into user stories, run them with tas
 | `get_result` | One task's summary, worktree and run history |
 | `cancel` | Stop running tasks and unqueue waiting ones |
 
+### Teach your AI when to use it
+
+An assistant that starts its own sub-agents, or calls another CLI from a shell, bypasses taskherd, and you will not see that work here. The included [skill](skills/taskherd/SKILL.md) tells it to register such work with taskherd first, and to leave small changes and research alone. To install it for all your Claude Code projects, copy the folder:
+
+```sh
+cp -r skills/taskherd ~/.claude/skills/
+```
+
 ### Epic file
 
 ```json
@@ -168,6 +176,7 @@ taskherd 为一个 Epic 下的每个子任务开一个独立的 AI CLI 会话（
 - 在一个地方看到所有任务：等待、在跑、做完、卡住，以及卡住的原因。
 - Windows 上运行 `taskherd app`，会出现一个没有背景的悬浮小窗：看状态、回答问题、发修改意见，点圆环可以收起，中英文可切换。
 - 同时是 MCP server 和命令行工具，AI 和人都能用；关掉客户端，任务也会继续跑。
+- 附带一个 [skill](skills/taskherd/SKILL.md)：AI 要分派多个写代码的任务时，会先登记到 taskherd，你就能看到进度。
 - 不会 push，也不会动你自己的工作目录，由你来审查和合并。
 
 Grok 适配器按公开文档编写，只用假 CLI 测试过，尚未经真机验证。可以用 `taskherd doctor grok` 检查。
