@@ -49,7 +49,7 @@ describe('grok', () => {
     const { p, outcome } = feed(grok, [
       { type: 'thought', data: 'hm' },
       { type: 'tool_call', toolName: 'read_file' },
-      { type: 'text', data: 'Done.\nTASKHERD_REP' },
+      { type: 'text', data: 'Done.\nTASKFLOCK_REP' },
       { type: 'text', data: 'ORT {"status":"blocked","summary":"s","question":"q?"}' },
       { type: 'end', stopReason: 'end_turn', sessionId: 'abc123' },
     ]);
@@ -79,18 +79,18 @@ test('success without a report is not trusted', () => {
 });
 
 test('findReport uses the last valid marker line and tolerates code marks', () => {
-  expect(findReport('TASKHERD_REPORT {"status":"blocked","summary":"a"}\n`TASKHERD_REPORT {"status":"done","summary":"b"}`')).toEqual({ status: 'done', summary: 'b' });
-  expect(findReport('TASKHERD_REPORT {"status":"maybe","summary":"a"}')).toBeUndefined();
+  expect(findReport('TASKFLOCK_REPORT {"status":"blocked","summary":"a"}\n`TASKFLOCK_REPORT {"status":"done","summary":"b"}`')).toEqual({ status: 'done', summary: 'b' });
+  expect(findReport('TASKFLOCK_REPORT {"status":"maybe","summary":"a"}')).toBeUndefined();
   expect(findReport('nothing')).toBeUndefined();
 });
 
 describe('findExecutable', () => {
-  const dir = mkdtempSync(join(tmpdir(), 'taskherd-bin-'));
+  const dir = mkdtempSync(join(tmpdir(), 'taskflock-bin-'));
   afterEach(() => vi.unstubAllEnvs());
 
   test('looks through npm .cmd shims to the real program', () => {
     writeFileSync(join(dir, 'grok.cmd'), '@ECHO off\r\nIF EXIST "%dp0%\\node.exe" (\r\n)\r\n"%_prog%"  "%dp0%\\pkg\\cli.js" %*');
-    vi.stubEnv('TASKHERD_GROK_BIN', join(dir, 'grok.cmd'));
+    vi.stubEnv('TASKFLOCK_GROK_BIN', join(dir, 'grok.cmd'));
     const exe = findExecutable(grok);
     expect(exe.file).toBe(process.execPath);
     expect(exe.prefix[0]!.replaceAll('\\', '/')).toMatch(/pkg\/cli\.js$/);
@@ -98,7 +98,7 @@ describe('findExecutable', () => {
   });
 
   test('explains a missing CLI', () => {
-    vi.stubEnv('TASKHERD_GROK_BIN', '');
+    vi.stubEnv('TASKFLOCK_GROK_BIN', '');
     vi.stubEnv('PATH', '');
     expect(() => findExecutable(grok)).toThrow(/not found on PATH/);
   });

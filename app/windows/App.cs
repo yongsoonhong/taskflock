@@ -1,4 +1,4 @@
-// taskherd desktop app. Built with the C# 5 compiler that ships with Windows, so no newer syntax.
+// taskflock desktop app. Built with the C# 5 compiler that ships with Windows, so no newer syntax.
 // All logic stays in the Node process it starts ("main.js _feed"): this file only shows and sends.
 using System;
 using System.Collections;
@@ -27,8 +27,8 @@ using System.Windows.Media.Effects;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 
-[assembly: AssemblyTitle("taskherd")]
-[assembly: AssemblyProduct("taskherd")]
+[assembly: AssemblyTitle("taskflock")]
+[assembly: AssemblyProduct("taskflock")]
 [assembly: AssemblyVersion("0.1.0.0")]
 
 static class Text
@@ -48,9 +48,9 @@ static class Text
         { "session", new[] { "session", "会话" } }, { "runs", new[] { "runs", "运行次数" } },
         { "allDone", new[] { "All done", "全部做完" } }, { "emptyTitle", new[] { "Nothing here yet", "还没有任务" } },
         { "loading", new[] { "Connecting…", "正在连接…" } },
-        { "lost", new[] { "The connection to taskherd was lost. Trying again…", "和 taskherd 的连接断了，正在重试…" } },
+        { "lost", new[] { "The connection to taskflock was lost. Trying again…", "和 taskflock 的连接断了，正在重试…" } },
         { "noNode", new[] { "Node.js was not found. Install Node.js 24 or later.", "找不到 Node.js，请安装 24 或以上版本。" } },
-        { "noBuild", new[] { "taskherd is not built. Run \"npm run build\" first.", "taskherd 还没构建，请先运行 npm run build。" } },
+        { "noBuild", new[] { "taskflock is not built. Run \"npm run build\" first.", "taskflock 还没构建，请先运行 npm run build。" } },
         { "pin", new[] { "Keep on top", "置顶" } }, { "close", new[] { "Close (tasks keep running)", "关闭（任务会继续跑）" } },
         { "more", new[] { "More", "更多" } }, { "fold", new[] { "Show or hide the list", "展开或收起" } }, { "lang", new[] { "中文", "English" } },
         { "hide", new[] { "Hide this group", "隐藏这个任务组" } }, { "hideDone", new[] { "Hide all finished", "隐藏所有做完的" } },
@@ -69,7 +69,7 @@ static class Text
 
     public static string Get(string key) { return All[key][Chinese ? 1 : 0]; }
 
-    /// <summary>Translates taskherd's own phrases. What an agent wrote is left as it is.</summary>
+    /// <summary>Translates taskflock's own phrases. What an agent wrote is left as it is.</summary>
     public static string Detail(string state, string detail)
     {
         if (!Chinese || (state != "running" && state != "queued")) return detail;
@@ -269,8 +269,11 @@ sealed class MainWindow
     {
         using (var s = Assembly.GetExecutingAssembly().GetManifestResourceStream("MainWindow.xaml")) Window = (Window)XamlReader.Load(s);
 
-        var home = Environment.GetEnvironmentVariable("TASKHERD_HOME")
-            ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".taskherd");
+        // The same choice as home() in src/core/config.ts, including the folder of the tool's earlier name.
+        var user = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+        string now = Path.Combine(user, ".taskflock"), before = Path.Combine(user, ".taskherd");
+        var home = Environment.GetEnvironmentVariable("TASKFLOCK_HOME")
+            ?? (!Directory.Exists(now) && Directory.Exists(before) ? before : now);
         languageFile = Path.Combine(home, "app-language.txt");
         positionFile = Path.Combine(home, "app-position.txt");
         Text.Chinese = File.Exists(languageFile) ? File.ReadAllText(languageFile).Trim() == "zh" : CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "zh";
@@ -446,7 +449,7 @@ sealed class MainWindow
         {
             tasks.Clear();
             Get<StackPanel>("Others").Visibility = Visibility.Collapsed;
-            Get<TextBlock>("GroupName").Text = "taskherd";
+            Get<TextBlock>("GroupName").Text = "taskflock";
             var counts0 = Get<TextBlock>("Counts");
             counts0.Text = Text.Get(problem == "noNode" || problem == "noBuild" ? problem : groups == null ? "loading" : "emptyTitle");
             counts0.ToolTip = counts0.Text;
@@ -540,7 +543,7 @@ sealed class MainWindow
         if (groups != null && groups.Count > 0)
         {
             line();
-            // The two that taskherd would refuse while something runs are left out then.
+            // The two that taskflock would refuse while something runs are left out then.
             if (!tasks.Any(t => t.Active))
             {
                 add(Text.Get("hide"), false, () => feed.Send(new { action = "hide", groupId = current }));
@@ -565,7 +568,7 @@ sealed class MainWindow
     {
         var id = current;
         var name = (string)groups[Index]["name"];
-        if (MessageBox.Show(Window, string.Format(Text.Get("removeAsk"), name), "taskherd", MessageBoxButton.OKCancel, MessageBoxImage.Warning, MessageBoxResult.Cancel) == MessageBoxResult.OK)
+        if (MessageBox.Show(Window, string.Format(Text.Get("removeAsk"), name), "taskflock", MessageBoxButton.OKCancel, MessageBoxImage.Warning, MessageBoxResult.Cancel) == MessageBoxResult.OK)
             feed.Send(new { action = "remove", groupId = id });
     }
 
@@ -672,11 +675,11 @@ static class Program
         // Windows looks for "node" in the current directory before PATH; make that our own folder.
         Environment.CurrentDirectory = AppDomain.CurrentDomain.BaseDirectory;
         bool first;
-        using (new Mutex(true, "taskherd-app", out first))
+        using (new Mutex(true, "taskflock-app", out first))
         {
             if (!first && !snapshot)
             {
-                SetForegroundWindow(FindWindow(null, "taskherd"));
+                SetForegroundWindow(FindWindow(null, "taskflock"));
                 return;
             }
             var main = new MainWindow();

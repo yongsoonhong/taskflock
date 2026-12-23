@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { createInterface } from 'node:readline';
-import type { Herd } from '../core/herd.ts';
+import type { Flock } from '../core/flock.ts';
 import { UserError } from '../types.ts';
 
 /** Reads a group file. A relative "repo" is taken from the file's folder. */
@@ -31,11 +31,11 @@ interface Request {
  * The desktop app's backend. Writes one JSON line per status change and
  * reads one JSON request per line, until stdin closes.
  */
-export async function feed(herd: Herd): Promise<void> {
+export async function feed(flock: Flock): Promise<void> {
   const send = (o: object): void => void process.stdout.write(JSON.stringify(o) + '\n');
   let last = '';
   const publish = (): void => {
-    const all = herd.statusAll(true);
+    const all = flock.statusAll(true);
     const message = {
       type: 'status', groups: all.filter((e) => !e.hidden), hidden: all.filter((e) => e.hidden).map(({ id, name }) => ({ id, name })),
     };
@@ -46,16 +46,16 @@ export async function feed(herd: Herd): Promise<void> {
   const handle = (r: Request): void => {
     const id = r.groupId ?? '';
     switch (r.action) {
-      case 'start': return void herd.start(id);
-      case 'resume': return void herd.resume(id, r.key ?? '', r.message ?? '');
-      case 'cancel': return void herd.cancel(id, r.key ? [r.key] : undefined);
-      case 'hide': return void herd.hide(id);
+      case 'start': return void flock.start(id);
+      case 'resume': return void flock.resume(id, r.key ?? '', r.message ?? '');
+      case 'cancel': return void flock.cancel(id, r.key ? [r.key] : undefined);
+      case 'hide': return void flock.hide(id);
       case 'unhide':
-        herd.hide(id, false);
+        flock.hide(id, false);
         return send({ type: 'opened', groupId: id });
-      case 'hideDone': return void herd.hideDone();
-      case 'remove': return herd.remove(id);
-      case 'open': return send({ type: 'opened', groupId: herd.create(readGroupFile(r.file ?? '')).id });
+      case 'hideDone': return void flock.hideDone();
+      case 'remove': return flock.remove(id);
+      case 'open': return send({ type: 'opened', groupId: flock.create(readGroupFile(r.file ?? '')).id });
       default: throw new UserError(`unknown action "${r.action}"`);
     }
   };

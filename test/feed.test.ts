@@ -3,7 +3,7 @@ import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { createInterface } from 'node:readline';
 import { afterEach, beforeEach, expect, test } from 'vitest';
-import type { GroupView } from '../src/core/herd.ts';
+import type { GroupView } from '../src/core/flock.ts';
 import { sandbox, until, type Sandbox } from './helpers.ts';
 
 let s: Sandbox;

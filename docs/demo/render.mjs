@@ -61,7 +61,7 @@ const groups = screens.map((s, i) => {
   return `<g visibility="${i === screens.length - 1 ? 'visible' : 'hidden'}"><animate attributeName="visibility" calcMode="discrete" dur="${total.toFixed(2)}s" repeatCount="indefinite" values="${values}" keyTimes="${times}"/>`
     + `${s.text.split('\n').map((l, n) => line(l, 32 + n * LINE)).join('')}</g>`;
 });
-writeFileSync(output, `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}" width="${width}" height="${height}" font-family="Consolas, Menlo, monospace" font-size="14" role="img" aria-label="taskherd runs five tasks and resumes one session for a review comment">
+writeFileSync(output, `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}" width="${width}" height="${height}" font-family="Consolas, Menlo, monospace" font-size="14" role="img" aria-label="taskflock runs five tasks and resumes one session for a review comment">
 <rect width="100%" height="100%" rx="8" fill="#0d1117"/>
 ${groups.join('\n')}
 </svg>

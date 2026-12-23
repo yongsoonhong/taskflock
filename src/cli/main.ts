@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import { parseArgs } from 'node:util';
-import { Herd, type GroupView } from '../core/herd.ts';
+import { Flock, type GroupView } from '../core/flock.ts';
 import { runTask } from '../runner/run.ts';
 import { UserError, type CliName } from '../types.ts';
 import { buildApp, openApp } from './app.ts';
@@ -8,23 +8,23 @@ import { doctor } from './doctor.ts';
 import { feed, readGroupFile } from './feed.ts';
 import { renderGroup } from './render.ts';
 
-const HELP = `taskherd - run a group of tasks as separate, resumable AI CLI sessions
+const HELP = `taskflock - run a group of tasks as separate, resumable AI CLI sessions
 
-  taskherd create <group.json> [--start]     register a group ("repo" may be relative to the file)
-  taskherd start <group> [task...]           start all or some tasks in the background
-  taskherd status [group] [--watch] [--json] [--all]
-  taskherd result <group> <task>             summary, worktree and run history, as JSON
-  taskherd resume <group> <task> <message>   continue the same session with a follow-up
-  taskherd cancel <group> [task...]
-  taskherd hide <group> | --done             take a group, or all finished ones, off the overview
-  taskherd unhide <group>                    put it back (find it with status --all)
-  taskherd remove <group>                    delete its record, logs and worktrees; branches stay
-  taskherd app [--build]                     open the desktop app (Windows)
-  taskherd doctor <claude|grok> [--model m] [--details]
+  taskflock create <group.json> [--start]     register a group ("repo" may be relative to the file)
+  taskflock start <group> [task...]           start all or some tasks in the background
+  taskflock status [group] [--watch] [--json] [--all]
+  taskflock result <group> <task>             summary, worktree and run history, as JSON
+  taskflock resume <group> <task> <message>   continue the same session with a follow-up
+  taskflock cancel <group> [task...]
+  taskflock hide <group> | --done             take a group, or all finished ones, off the overview
+  taskflock unhide <group>                    put it back (find it with status --all)
+  taskflock remove <group>                    delete its record, logs and worktrees; branches stay
+  taskflock app [--build]                     open the desktop app (Windows)
+  taskflock doctor <claude|grok> [--model m] [--details]
                                              test a real CLI in a temporary repo (uses a little quota)
-  taskherd mcp                               run the MCP server on stdio
+  taskflock mcp                               run the MCP server on stdio
 
-Data is kept in ~/.taskherd (set TASKHERD_HOME to change).`;
+Data is kept in ~/.taskflock (set TASKFLOCK_HOME to change).`;
 
 const show = (groups: GroupView[]): string =>
   groups.map((e) => renderGroup(e, {
@@ -49,7 +49,7 @@ async function main(argv: string[]): Promise<number> {
     return 0;
   }
   const need = (i: number, name: string): string => {
-    if (!args[i]) throw new UserError(`missing <${name}>; see taskherd --help`);
+    if (!args[i]) throw new UserError(`missing <${name}>; see taskflock --help`);
     return args[i];
   };
 
@@ -76,45 +76,45 @@ async function main(argv: string[]): Promise<number> {
     return ok ? 0 : 1;
   }
 
-  const herd = new Herd();
+  const flock = new Flock();
   try {
     switch (command) {
       case '_run':
-        await runTask(herd.store, need(0, 'group'), need(1, 'task'), Number(need(2, 'run')));
+        await runTask(flock.store, need(0, 'group'), need(1, 'task'), Number(need(2, 'run')));
         return 0;
       case '_feed':
-        await feed(herd);
+        await feed(flock);
         return 0;
       case 'create': {
-        const group = herd.create(readGroupFile(need(0, 'group.json')));
-        console.log(show([opt.start ? herd.start(group.id) : group]));
+        const group = flock.create(readGroupFile(need(0, 'group.json')));
+        console.log(show([opt.start ? flock.start(group.id) : group]));
         return 0;
       }
       case 'start':
-        console.log(show([herd.start(need(0, 'group'), args.slice(1))]));
+        console.log(show([flock.start(need(0, 'group'), args.slice(1))]));
         return 0;
       case 'resume':
-        console.log(show([herd.resume(need(0, 'group'), need(1, 'task'), args.slice(2).join(' '))]));
+        console.log(show([flock.resume(need(0, 'group'), need(1, 'task'), args.slice(2).join(' '))]));
         return 0;
       case 'cancel':
-        console.log(show([herd.cancel(need(0, 'group'), args.slice(1))]));
+        console.log(show([flock.cancel(need(0, 'group'), args.slice(1))]));
         return 0;
       case 'hide':
-        if (opt.done) console.log(`Hidden: ${herd.hideDone()}`);
-        else console.log(`Hidden: ${herd.hide(need(0, 'group')).name}`);
+        if (opt.done) console.log(`Hidden: ${flock.hideDone()}`);
+        else console.log(`Hidden: ${flock.hide(need(0, 'group')).name}`);
         return 0;
       case 'unhide':
-        console.log(show([herd.hide(need(0, 'group'), false)]));
+        console.log(show([flock.hide(need(0, 'group'), false)]));
         return 0;
       case 'remove':
-        herd.remove(need(0, 'group'));
+        flock.remove(need(0, 'group'));
         console.log('Removed. Its branches are still in the repository.');
         return 0;
       case 'result':
-        console.log(JSON.stringify(herd.result(need(0, 'group'), need(1, 'task')), null, 2));
+        console.log(JSON.stringify(flock.result(need(0, 'group'), need(1, 'task')), null, 2));
         return 0;
       case 'status': {
-        const read = (): GroupView[] => (args[0] ? [herd.status(args[0])] : herd.statusAll(opt.all));
+        const read = (): GroupView[] => (args[0] ? [flock.status(args[0])] : flock.statusAll(opt.all));
         if (opt.json) {
           console.log(JSON.stringify(read(), null, 2));
           return 0;
@@ -134,10 +134,10 @@ async function main(argv: string[]): Promise<number> {
         return 0;
       }
       default:
-        throw new UserError(`unknown command "${command}"; see taskherd --help`);
+        throw new UserError(`unknown command "${command}"; see taskflock --help`);
     }
   } finally {
-    herd.close();
+    flock.close();
   }
 }
 
@@ -146,6 +146,6 @@ try {
   if (code >= 0) process.exitCode = code;
 } catch (e) {
   const usage = e instanceof UserError || (e as { code?: string }).code?.startsWith('ERR_PARSE_ARGS');
-  console.error(usage ? `taskherd: ${(e as Error).message}` : e);
+  console.error(usage ? `taskflock: ${(e as Error).message}` : e);
   process.exitCode = 1;
 }

@@ -9,7 +9,7 @@ import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js'
 const root = resolve(import.meta.dirname, '../..');
 const work = resolve(process.argv[2]);
 execFileSync(process.execPath, [join(root, 'examples/setup.mjs'), work]);
-const env = { ...process.env, TASKHERD_HOME: join(work, 'home') };
+const env = { ...process.env, TASKFLOCK_HOME: join(work, 'home') };
 
 async function connect() {
   const client = new Client({ name: 'demo', version: '1' });

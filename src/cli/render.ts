@@ -1,4 +1,4 @@
-import type { GroupView, ViewState } from '../core/herd.ts';
+import type { GroupView, ViewState } from '../core/flock.ts';
 
 const LOOK: Record<ViewState, [icon: string, color: number]> = {
   pending: ['·', 90], queued: ['·', 90], running: ['▶', 36], done: ['✔', 32],

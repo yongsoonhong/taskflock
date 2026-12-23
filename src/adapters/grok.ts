@@ -52,7 +52,7 @@ class GrokParser implements OutputParser {
 
 export const grok: Adapter = {
   binary: 'grok',
-  binaryEnv: 'TASKHERD_GROK_BIN',
+  binaryEnv: 'TASKFLOCK_GROK_BIN',
   command: ({ sessionId, resume, promptFile, model, allow }) => ({
     args: [
       // Headless grok does not read stdin, and a prompt argument could hit the OS length limit.

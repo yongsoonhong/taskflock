@@ -31,7 +31,7 @@ export async function* doctor(cli: CliName, model?: string): AsyncGenerator<Chec
   yield { name: `${cli} is installed${version ? ` (version ${version})` : ''}`, ok: v.status === 0, details: v.stderr };
   if (v.status !== 0) return;
 
-  const dir = mkdtempSync(join(tmpdir(), 'taskherd-doctor-'));
+  const dir = mkdtempSync(join(tmpdir(), 'taskflock-doctor-'));
   try {
     const repo = join(dir, 'repo');
     mkdirSync(repo);

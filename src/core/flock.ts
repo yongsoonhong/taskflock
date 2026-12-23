@@ -40,7 +40,7 @@ export interface ResultView extends TaskView {
 const STUCK: ViewState[] = ['blocked', 'failed', 'stalled'];
 
 /** Everything the CLI and the MCP server can do. */
-export class Herd {
+export class Flock {
   readonly store: Store;
 
   constructor(store = new Store(home())) {
@@ -68,7 +68,7 @@ export class Herd {
       { id, name, repo, baseCommit, maxParallel, timeoutMinutes, stallMinutes, allow, hidden: false, createdAt: now },
       tasks.map((t, position): Task => ({
         ...t, groupId: id, position, state: 'pending', reason: null, summary: null,
-        sessionId: null, sessionStarted: false, branch: `taskherd/${id}/${t.key}`,
+        sessionId: null, sessionStarted: false, branch: `taskflock/${id}/${t.key}`,
         worktree: join(home(), 'worktrees', id, t.key), commit: null, runNo: 0, nextMessage: null,
         cancelRequested: false, runnerPid: null, childPid: null, heartbeatAt: null,
         activity: null, activityAt: null, updatedAt: now,
@@ -208,7 +208,7 @@ export class Herd {
   }
 
   #refuseNested(): void {
-    if (process.env[NESTED_ENV]) throw new UserError('agents started by taskherd cannot manage taskherd sessions');
+    if (process.env[NESTED_ENV]) throw new UserError('agents started by taskflock cannot manage taskflock sessions');
   }
 
   #refuseRunning(groupId: string): void {

@@ -1,5 +1,5 @@
 {
-  "name": "taskherd",
+  "name": "taskflock",
   "version": "0.1.0",
   "description": "Run a group of tasks as separate, resumable AI CLI sessions. MCP server and command line.",
   "license": "MIT",
@@ -9,7 +9,7 @@
     "node": ">=24"
   },
   "bin": {
-    "taskherd": "dist/cli/main.js"
+    "taskflock": "dist/cli/main.js"
   },
   "files": [
     "dist",

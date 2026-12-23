@@ -11,7 +11,7 @@ export const REPORT_SCHEMA = {
   required: ['status', 'summary'],
 };
 
-const MARKER = 'TASKHERD_REPORT';
+const MARKER = 'TASKFLOCK_REPORT';
 
 /** For CLIs without a schema flag we rely on: ask for the report as a marked last line. */
 export const REPORT_INSTRUCTION = `End your final message with exactly one line in this form, and nothing after it:

@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
 import { afterEach, beforeEach, expect, test } from 'vitest';
-import type { GroupView, ResultView } from '../src/core/herd.ts';
+import type { GroupView, ResultView } from '../src/core/flock.ts';
 import { sandbox, settle, type Sandbox } from './helpers.ts';
 
 let s: Sandbox;
@@ -44,10 +44,10 @@ test('an AI client can run a group, disconnect, come back and resume', async () 
   await first.close(); // the server process ends here; the runs must not
 
   const second = await connect();
-  await settle(s.herd, id, 'T1', 'T2');
+  await settle(s.flock, id, 'T1', 'T2');
   await expect.poll(async () => (await call<GroupView>(second, 'status', { groupId: id })).counts.done, { timeout: 15_000 }).toBe(2);
   await call(second, 'resume_task', { groupId: id, key: 'T1', message: 'RECALL' });
-  await settle(s.herd, id, 'T1');
+  await settle(s.flock, id, 'T1');
   const r = await call<ResultView>(second, 'get_result', { groupId: id, key: 'T1' });
   expect(r).toMatchObject({ state: 'done', runs: 2, summary: 'first message was: a.txt=1' });
   await expect(call(second, 'status', { groupId: 'nope' })).rejects.toThrow(/unknown group/);
@@ -67,12 +67,12 @@ test('command line: create, start, watch, result', async () => {
   expect(watched.stdout).toMatch(/1 done/);
   expect((JSON.parse(cli('status', id, '--json').stdout) as GroupView[])[0]!.counts.done).toBe(1);
   expect(JSON.parse(cli('result', id, 'T1').stdout)).toMatchObject({ state: 'done' });
-  expect(cli('status', 'nope')).toMatchObject({ status: 1, stderr: 'taskherd: unknown group "nope"\n' });
+  expect(cli('status', 'nope')).toMatchObject({ status: 1, stderr: 'taskflock: unknown group "nope"\n' });
   expect(cli('bogus').status).toBe(1);
 });
 
 test('doctor reports a missing CLI without leaking the path', () => {
-  process.env.TASKHERD_GROK_BIN = join(s.dir, 'secret-place');
+  process.env.TASKFLOCK_GROK_BIN = join(s.dir, 'secret-place');
   const r = cli('doctor', 'grok');
   expect(r.status).toBe(1);
   expect(r.stdout).toMatch(/FAIL {2}grok is installed/);

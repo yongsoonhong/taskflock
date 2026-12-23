@@ -10,21 +10,21 @@ afterEach(() => s.cleanup());
 
 const task = (key: string, prompt: string, extra: object = {}) => ({ key, title: `Story ${key}`, prompt, ...extra });
 const create = (tasks: object[], extra: object = {}): string =>
-  s.herd.create({ name: 'My Group', repo: s.repo, tasks, ...extra }).id;
+  s.flock.create({ name: 'My Group', repo: s.repo, tasks, ...extra }).id;
 const show = (ref: string, file: string): string => git(s.repo, 'show', `${ref}:${file}`);
 
 describe.each(['claude', 'grok'])('with %s', (cli) => {
   test('runs, commits on its own branch, then resumes the same session', async () => {
     const id = create([task('T1', 'WRITE a.txt=one', { cli })]);
-    expect(s.herd.start(id).tasks[0]!.state).toBe('running');
-    const first = taskOf(await settle(s.herd, id), 'T1');
+    expect(s.flock.start(id).tasks[0]!.state).toBe('running');
+    const first = taskOf(await settle(s.flock, id), 'T1');
     expect(first).toMatchObject({ state: 'done', detail: 'did the work', runs: 1, sessionId: expect.any(String) });
     expect(show(first.branch, 'a.txt')).toBe('one');
     expect(git(s.repo, 'rev-parse', first.branch)).toBe(first.commit);
     expect(git(s.repo, 'log', '-1', '--format=%s', first.branch)).toBe('T1: Story T1');
 
-    s.herd.resume(id, 'T1', 'RECALL\nWRITE a.txt=two');
-    const second = taskOf(await settle(s.herd, id), 'T1');
+    s.flock.resume(id, 'T1', 'RECALL\nWRITE a.txt=two');
+    const second = taskOf(await settle(s.flock, id), 'T1');
     expect(second).toMatchObject({ state: 'done', runs: 2, sessionId: first.sessionId });
     expect(second.detail).toBe('first message was: a.txt=one');
     expect(show(second.branch, 'a.txt')).toBe('two');
@@ -43,8 +43,8 @@ describe.each(['claude', 'grok'])('with %s', (cli) => {
       task('ODD', 'GARBAGE\nWRITE o.txt=1', { cli }),
       task('MUTE', 'NOREPORT', { cli }),
     ], { maxParallel: 5 });
-    s.herd.start(id);
-    const e = await settle(s.herd, id);
+    s.flock.start(id);
+    const e = await settle(s.flock, id);
     expect(taskOf(e, 'ASK')).toMatchObject({ state: 'blocked', detail: 'Which colour?' });
     expect(show(taskOf(e, 'ASK').branch, 'part.txt')).toBe('x');
     expect(taskOf(e, 'ERR')).toMatchObject({ state: 'failed', detail: 'quota exceeded' });
@@ -59,25 +59,25 @@ test('refuses misuse', async () => {
   expect(() => create([task('A', 'x')], { repo: s.dir })).toThrow(/not a git repository/);
   expect(() => create([task('A', 'x')], { repo: 'relative' })).toThrow(/absolute/);
   expect(() => create([task('A', 'x')], { base: 'nope' })).toThrow(/unknown base/);
-  expect(() => s.herd.status('nope')).toThrow(/unknown group/);
+  expect(() => s.flock.status('nope')).toThrow(/unknown group/);
   const id = create([task('A', 'SLEEP 1000')]);
-  expect(() => s.herd.resume(id, 'A', 'x')).toThrow(/not been started/);
-  s.herd.start(id);
-  expect(() => s.herd.resume(id, 'A', 'x')).toThrow(/is running/);
-  vi.stubEnv('TASKHERD_NESTED', '1');
+  expect(() => s.flock.resume(id, 'A', 'x')).toThrow(/not been started/);
+  s.flock.start(id);
+  expect(() => s.flock.resume(id, 'A', 'x')).toThrow(/is running/);
+  vi.stubEnv('TASKFLOCK_NESTED', '1');
   expect(() => create([task('A', 'x')])).toThrow(/cannot manage/);
-  expect(() => s.herd.start(id)).toThrow(/cannot manage/);
+  expect(() => s.flock.start(id)).toThrow(/cannot manage/);
   vi.unstubAllEnvs();
-  await settle(s.herd, id);
+  await settle(s.flock, id);
 });
 
 test('keeps a history of runs with logs', async () => {
   const id = create([task('A', 'WRITE a=1')]);
-  s.herd.start(id);
-  await settle(s.herd, id);
-  s.herd.resume(id, 'A', 'BLOCK why?');
-  await settle(s.herd, id);
-  const { history } = s.herd.result(id, 'A');
+  s.flock.start(id);
+  await settle(s.flock, id);
+  s.flock.resume(id, 'A', 'BLOCK why?');
+  await settle(s.flock, id);
+  const { history } = s.flock.result(id, 'A');
   expect(history.map((r) => [r.runNo, r.state, r.message])).toEqual([[1, 'done', null], [2, 'blocked', 'BLOCK why?']]);
   expect(readFileSync(history[0]!.logPath, 'utf8')).toContain('"type":"result"');
 });

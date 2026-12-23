@@ -1,4 +1,4 @@
-import { mkdirSync } from 'node:fs';
+import { existsSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import type { DatabaseSync as Database } from 'node:sqlite';
 import type { Group, Run, Task, TaskState } from '../types.ts';
@@ -61,7 +61,8 @@ export class Store {
   constructor(dir: string) {
     mkdirSync(dir, { recursive: true, mode: 0o700 }); // prompts and logs are private to the user
     const { DatabaseSync } = loadSqlite();
-    this.#db = new DatabaseSync(join(dir, 'taskherd.db'), { timeout: 10_000 });
+    const before = join(dir, 'taskherd.db'); // the tool's earlier name
+    this.#db = new DatabaseSync(existsSync(before) ? before : join(dir, 'taskflock.db'), { timeout: 10_000 });
     this.#db.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;');
     if (this.#isOld()) this.transaction(() => this.#isOld() && this.#upgrade());
     this.#db.exec(SCHEMA);

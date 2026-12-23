@@ -6,12 +6,12 @@ import { UserError } from '../types.ts';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
 const source = join(root, 'app', 'windows');
-const exe = join(root, 'dist', 'app', 'taskherd.exe');
+const exe = join(root, 'dist', 'app', 'taskflock.exe');
 
 /** Compiles the app with the C# compiler that is part of Windows. Nothing is downloaded. */
 export function buildApp(): string {
-  if (process.platform !== 'win32') throw new UserError('the desktop app is for Windows; use "taskherd status --watch" here');
-  const inputs = ['App.cs', 'MainWindow.xaml', 'app.manifest', 'taskherd.ico'].map((f) => join(source, f));
+  if (process.platform !== 'win32') throw new UserError('the desktop app is for Windows; use "taskflock status --watch" here');
+  const inputs = ['App.cs', 'MainWindow.xaml', 'app.manifest', 'taskflock.ico'].map((f) => join(source, f));
   if (existsSync(exe) && inputs.every((f) => statSync(f).mtimeMs <= statSync(exe).mtimeMs)) return exe;
   const net = join(process.env.SystemRoot ?? 'C:\\Windows', 'Microsoft.NET', 'Framework64', 'v4.0.30319');
   const csc = join(net, 'csc.exe');

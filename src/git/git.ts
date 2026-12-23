@@ -43,7 +43,7 @@ export const head = (worktree: string): string => git(worktree, 'rev-parse', 'HE
 function identity(cwd: string): string[] {
   return tryGit(cwd, 'config', 'user.email') && tryGit(cwd, 'config', 'user.name')
     ? []
-    : ['-c', 'user.name=taskherd', '-c', 'user.email=taskherd@localhost'];
+    : ['-c', 'user.name=taskflock', '-c', 'user.email=taskflock@localhost'];
 }
 
 export async function ensureWorktree(repo: string, path: string, branch: string, base: string): Promise<void> {

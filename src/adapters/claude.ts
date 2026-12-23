@@ -44,7 +44,7 @@ class ClaudeParser implements OutputParser {
 
 export const claude: Adapter = {
   binary: 'claude',
-  binaryEnv: 'TASKHERD_CLAUDE_BIN',
+  binaryEnv: 'TASKFLOCK_CLAUDE_BIN',
   command: ({ sessionId, resume, prompt, model, allow }) => ({
     args: [
       '-p', '--output-format', 'stream-json', '--verbose',
