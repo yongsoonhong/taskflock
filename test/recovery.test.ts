@@ -1,6 +1,6 @@
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
-import { afterEach, beforeEach, expect, test } from 'vitest';
+import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { git, sandbox, settle, taskOf, until, type Sandbox } from './helpers.ts';
 
 let s: Sandbox;
@@ -76,4 +76,15 @@ test('a missing CLI is a clear failure that can be retried', async () => {
   s.flock.resume(id, 'A', 'try again');
   expect(taskOf(await settle(s.flock, id), 'A').state).toBe('done');
   expect(show(taskOf(s.flock.status(id), 'A').branch, 'a.txt')).toBe('1'); // the original prompt was sent
+});
+
+test('a runner that is slow to start is not taken for dead', async () => {
+  vi.stubEnv('TASKFLOCK_TICK_MS', '1'); // lost after 15 ms, far less than a process needs to start
+  try {
+    const { id } = s.flock.create({ name: 'slow', repo: s.repo, tasks: [{ key: 'A', title: 'a', prompt: 'WRITE a=1' }] });
+    s.flock.start(id);
+    expect(taskOf(await settle(s.flock, id), 'A').state).toBe('done');
+  } finally {
+    vi.unstubAllEnvs();
+  }
 });

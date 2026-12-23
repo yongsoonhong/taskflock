@@ -10,13 +10,16 @@ import { home, lostAfterMs } from './config.ts';
 const entry = (): string =>
   fileURLToPath(new URL(`../cli/main${import.meta.url.endsWith('.ts') ? '.ts' : '.js'}`, import.meta.url));
 
-function spawnRunner(task: Task, runNo: number): void {
+function spawnRunner(store: Store, task: Task, runNo: number): void {
   // Detached, so runs survive the MCP client or terminal that started them.
   const child = spawn(process.execPath, [entry(), '_run', task.groupId, task.key, String(runNo)], {
     detached: true, stdio: 'ignore', windowsHide: true, cwd: home(),
   });
   child.on('error', () => { /* no heartbeat will arrive, so reconcile() reports it */ });
   child.unref();
+  // Recorded here, not only by the runner itself: on a busy machine it may take long to start,
+  // and until then reconcile() would think it had died.
+  if (child.pid) store.updateTask(task.groupId, task.key, { runnerPid: child.pid }, { state: 'running', runNo });
 }
 
 /** Starts every queued task whose dependencies are done, up to the group's limit. */
@@ -43,7 +46,7 @@ export function schedule(store: Store, groupId: string): void {
     }
     return ready;
   });
-  for (const t of claimed) spawnRunner(t, t.runNo + 1);
+  for (const t of claimed) spawnRunner(store, t, t.runNo + 1);
 }
 
 /** Finds runs whose runner died (crash, reboot) and marks them failed, so they can be resumed. */
