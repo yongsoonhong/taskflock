@@ -1,0 +1,39 @@
+{
+  "name": "taskherd",
+  "version": "0.1.0",
+  "description": "Run the tasks of an epic as separate, resumable AI CLI sessions. MCP server and command line.",
+  "license": "MIT",
+  "author": "yongsoonhong",
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "bin": {
+    "taskherd": "dist/cli/main.js"
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "prepare": "tsc"
+  },
+  "keywords": [
+    "mcp",
+    "claude-code",
+    "grok",
+    "ai-agents",
+    "git-worktree"
+  ],
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.3",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "typescript": "^7.1.2",
+    "vitest": "^5.1.2"
+  }
+}
